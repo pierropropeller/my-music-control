@@ -179,7 +179,7 @@ fun PlaylistsScreen(store: Store, nav: Nav) {
                 }
             }
         }
-        AddFab({ nav.push(Screen.EditPlaylist(null)) }, Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 22.dp))
+        AddFab({ nav.push(Screen.EditPlaylist(null)) }, Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 22.dp, bottom = 64.dp))
     }
 }
 

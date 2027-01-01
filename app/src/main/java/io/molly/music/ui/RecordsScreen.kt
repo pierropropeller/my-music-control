@@ -66,6 +66,7 @@ fun weekdayZh(d: LocalDate) = "（${ZhWeek[d.dayOfWeek.value - 1]}）"
 @Composable
 fun RecordsScreen(store: Store, nav: Nav) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { io.molly.music.capture.MediaListenerService.retryUnknownGenres() }
     val today = LocalDate.now()
     var selected by remember { mutableStateOf(today) }
     LaunchedEffect(nav.pickedDay) { nav.pickedDay?.let { selected = it; nav.pickedDay = null } }
@@ -223,6 +224,8 @@ fun RecordsScreen(store: Store, nav: Nav) {
         if (np.active) {
             Spacer(Modifier.height(12.dp))
             NowPlayingCard { nav.push(Screen.NowPlaying) }
+            // The card must not consume the list's own 4dp top gap below.
+            Spacer(Modifier.height(4.dp))
         }
         val shown = if (genre == null) dayPlays else dayPlays.filter { genre in store.displayGenres(it) }
         if (shown.isEmpty()) {
