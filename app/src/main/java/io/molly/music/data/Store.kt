@@ -33,6 +33,8 @@ data class Play(
     val artPath: String? = null,
     /** Every raw genre returned by the provider; older saves only have the joined [genre] string. */
     val genres: List<String> = emptyList(),
+    /** Player-owned id, retained so provider-specific fallbacks can retry without fuzzy search. */
+    val mediaId: String? = null,
 )
 
 data class Playlist(
@@ -235,7 +237,7 @@ class Store(private val ctx: Context) {
                 .put("genre", p.genre).put("genres", JSONArray(rawGenres(p))).put("app", p.app).put("appLabel", p.appLabel).put("startMs", p.startMs)
                 .put("listenedSec", p.listenedSec).put("sample", p.sample)
                 .put("genreSource", p.genreSource).put("genreConfidence", p.genreConfidence)
-                .put("artPath", p.artPath ?: JSONObject.NULL)) } })
+                .put("artPath", p.artPath ?: JSONObject.NULL).put("mediaId", p.mediaId ?: JSONObject.NULL)) } })
         o.put("playlists", JSONArray().also { a -> playlists.forEach { p ->
             a.put(JSONObject().put("id", p.id).put("name", p.name).put("link", p.link).put("genres", JSONArray(p.genres))
                 .put("color", p.color).put("icon", p.icon).put("coverPath", p.coverPath ?: JSONObject.NULL)) } })
@@ -308,7 +310,8 @@ class Store(private val ctx: Context) {
                 rawGenre.ifBlank { "Unknown" },
                 x.optString("app"), x.optString("appLabel"), x.getLong("startMs"), x.optInt("listenedSec"), x.optBoolean("sample"),
                 x.optString("genreSource"), x.optInt("genreConfidence"),
-                if (x.isNull("artPath")) null else x.optString("artPath").ifBlank { null }, parsedGenres)) } }
+                if (x.isNull("artPath")) null else x.optString("artPath").ifBlank { null }, parsedGenres,
+                mediaId = if (x.isNull("mediaId")) null else x.optString("mediaId").ifBlank { null })) } }
         playlists.clear(); o.optJSONArray("playlists")?.let { a -> for (i in 0 until a.length()) { val x = a.getJSONObject(i)
             val gs = mutableListOf<String>(); x.optJSONArray("genres")?.let { g -> for (j in 0 until g.length()) gs.add(g.getString(j)) }
             playlists.add(Playlist(x.getString("id"), x.getString("name"), x.optString("link"), gs, x.optInt("color", 0), x.optString("icon", "headphones"),
@@ -511,7 +514,7 @@ class Store(private val ctx: Context) {
     }
 
     fun noteApp(pkg: String, label: String) {
-        if (apps.none { it.pkg == pkg }) { apps.add(AppEntry(pkg, label, true)); changed() }
+        if (apps.none { it.pkg == pkg }) { apps.add(AppEntry(p.app, p.appLabel, true)); changed() }
     }
 
     // ---------- remove demo content written by 0.1.0 seed() ----------
