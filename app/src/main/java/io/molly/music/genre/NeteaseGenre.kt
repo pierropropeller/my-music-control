@@ -153,7 +153,25 @@ object NeteaseGenre {
                     }
                 }
             }
-            tags.flatMap { splitGenreTags(it) }.distinct()
+            val genreTags = tags.flatMap { splitGenreTags(it) }.distinct()
+            if (genreTags.isNotEmpty()) return genreTags
+
+            // Unknown fallback: the same 音乐百科 page exposes 歌曲詳情 → 語種 as
+            // creativeType=language / uiElement.textLinks[].text (for example 纯音乐).
+            val languages = mutableListOf<String>()
+            for (i in 0 until blocks.length()) {
+                val creatives = blocks.getJSONObject(i).optJSONArray("creatives") ?: continue
+                for (j in 0 until creatives.length()) {
+                    val c = creatives.getJSONObject(j)
+                    if (c.optString("creativeType") != "language") continue
+                    val links = c.optJSONObject("uiElement")?.optJSONArray("textLinks") ?: continue
+                    for (k in 0 until links.length()) {
+                        val text = links.getJSONObject(k).optString("text").trim()
+                        if (text.isNotEmpty()) languages.add(text)
+                    }
+                }
+            }
+            languages.distinct()
         } catch (_: Exception) {
             null
         }

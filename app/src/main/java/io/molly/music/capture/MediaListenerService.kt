@@ -18,6 +18,7 @@ import io.molly.music.MollyApp
 import io.molly.music.data.AppIcons
 import io.molly.music.data.Play
 import io.molly.music.genre.NeteaseGenre
+import io.molly.music.genre.YoutubeGenre
 import java.util.concurrent.Executors
 
 /**
@@ -43,7 +44,7 @@ class MediaListenerService : NotificationListenerService() {
         override fun run() {
             var anyPlaying = false
             synchronized(active) {
-                val now = System.currentTimeMillis()
+                val now = SystemClock.elapsedRealtime()
                 for (a in active.values) {
                     if (a.playing && a.removedAt == 0L) {
                         a.listenedMs += now - a.lastTick
@@ -134,7 +135,7 @@ class MediaListenerService : NotificationListenerService() {
         var newId: Long? = null
         var lookup: Pair<String, String>? = null
         synchronized(active) {
-            val now = System.currentTimeMillis()
+            val now = SystemClock.elapsedRealtime()
             val cur = active[pkg]
             val unresolved = track.overlay && TrackIdentity.isCredit(track.title)
             if (unresolved) {
@@ -168,7 +169,7 @@ class MediaListenerService : NotificationListenerService() {
             }
             val id = now
             val artPath = artBmp?.let { savePlayArt(id, it) }
-            store.recordPlay(Play(id, track.title, track.artist, "", "Unknown", pkg, label, now, 0, false, artPath = artPath))
+            store.recordPlay(Play(id, track.title, track.artist, "", "Unknown", pkg, label, now, 0, false, artPath = artPath, mediaId = mediaId))
             active[pkg] = Active(id, track.title, track.artist, 0, now, playing)
             newId = id
             lookup = track.title to track.artist
@@ -176,7 +177,7 @@ class MediaListenerService : NotificationListenerService() {
         restartTicker()
         val id = newId
         val l = lookup
-        if (id != null && l != null) lookupGenreAsync(id, l.first, l.second, mediaId)
+        if (id != null && l != null) lookupGenreAsync(id, l.first, l.second, mediaId, pkg)
         publishNowPlaying(pkg, label, track.title, track.artist, playing, positionMs, speed, durationMs)
     }
 
@@ -196,7 +197,7 @@ class MediaListenerService : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         synchronized(active) {
             val cur = active[sbn.packageName] ?: return
-            val now = System.currentTimeMillis()
+            val now = SystemClock.elapsedRealtime()
             cur.advance(now)
             MollyApp.instance.store.updatePlayDuration(cur.id, (cur.listenedMs / 1000).toInt())
             // Keep it for a short while: players often remove and repost the media notification
@@ -207,11 +208,8 @@ class MediaListenerService : NotificationListenerService() {
         NowPlaying.pause(sbn.packageName)
     }
 
-    private fun lookupGenreAsync(playId: Long, title: String, artist: String, mediaId: String? = null) {
-        genreExecutor.execute {
-            val result = runCatching { NeteaseGenre.lookup(title, artist, mediaId) }.getOrNull() ?: return@execute
-            MollyApp.instance.store.updatePlayGenre(playId, result.genre, result.source, result.confidence, result.genres)
-        }
+    private fun lookupGenreAsync(playId: Long, title: String, artist: String, mediaId: String? = null, pkg: String = "") {
+        genreExecutor.execute { lookupAndUpdate(playId, title, artist, mediaId, pkg) }
     }
 
     /** First element of a CharSequence array extra, else the single CharSequence. Like Tasker %antitle1. */
@@ -288,7 +286,33 @@ class MediaListenerService : NotificationListenerService() {
     companion object {
         private const val RESUME_GRACE_MS = 20_000L
         private val genreExecutor = Executors.newSingleThreadExecutor()
+        private val retryAttempts = mutableSetOf<Long>()
+
         fun hasAccess(ctx: Context): Boolean =
             NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
+
+        /** Backfill old Unknown rows once per process; manual labels are never touched. */
+        fun retryUnknownGenres() {
+            val pending = MollyApp.instance.store.plays.filter { p ->
+                (p.genre.isBlank() || p.genre.equals("Unknown", ignoreCase = true)) &&
+                    p.genreSource != "manual" && synchronized(retryAttempts) { retryAttempts.add(p.id) }
+            }
+            pending.forEach { p ->
+                genreExecutor.execute { lookupAndUpdate(p.id, p.title, p.artist, p.mediaId, p.app) }
+            }
+        }
+
+        private fun lookupAndUpdate(playId: Long, title: String, artist: String, mediaId: String?, pkg: String) {
+            val store = MollyApp.instance.store
+            val netease = runCatching { NeteaseGenre.lookup(title, artist, mediaId) }.getOrNull()
+            if (netease != null) {
+                store.updatePlayGenre(playId, netease.genre, netease.source, netease.confidence, netease.genres)
+                return
+            }
+            if (pkg.contains("youtube", ignoreCase = true)) {
+                val youtube = runCatching { YoutubeGenre.lookup(mediaId) }.getOrNull() ?: return
+                store.updatePlayGenre(playId, youtube.genre, youtube.source, youtube.confidence, youtube.genres)
+            }
+        }
     }
 }
