@@ -1,6 +1,7 @@
 package io.molly.music.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -19,6 +20,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,7 +56,7 @@ fun GenrePickSheet(store: Store, p: Play, onDismiss: () -> Unit) {
     var whole by remember { mutableStateOf(true) }
     var adding by remember { mutableStateOf(false) }
     var custom by remember { mutableStateOf("") }
-    val options = (store.genres + store.genreGroups.map { it.name } + store.plays.map { it.genre }.filter { it.isNotBlank() && it != "Unknown" }).distinct()
+    val options = (store.genres + store.genreGroups.map { it.name } + store.plays.flatMap { store.rawGenres(it) }.filter { it.isNotBlank() && it != "Unknown" }).distinct()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = P.card) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState())) {
             Text(p.title, color = P.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -108,6 +114,7 @@ private fun Flowish(options: List<String>, picked: String, onPick: (String) -> U
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun GenreGroupsScreen(store: Store, nav: Nav) {
     var tick by remember { mutableIntStateOf(0) }
@@ -115,68 +122,153 @@ fun GenreGroupsScreen(store: Store, nav: Nav) {
     tick
     var rename by remember { mutableStateOf<Int?>(null) }
     var renameText by remember { mutableStateOf("") }
+    var addingGroup by remember { mutableStateOf(false) }
+    var newGroupName by remember { mutableStateOf("") }
+    var dragging by remember { mutableStateOf<String?>(null) }
+    var dragPosition by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    val dropBounds = remember { mutableStateMapOf<Int, androidx.compose.ui.geometry.Rect>() }
     val grouped = store.genreGroups.flatMap { it.members }.toSet()
-    val ungrouped = (store.plays.map { it.genre } + store.genres)
+    val ungrouped = (store.plays.flatMap { store.rawGenres(it) } + store.genres)
         .map { it.trim() }
         .filter { it.isNotEmpty() && it != "Unknown" && it !in grouped && store.genreGroups.none { g -> g.name == it } }
         .distinct()
-    Column(Modifier.fillMaxSize().background(P.bg).statusBarsPadding()) {
-        PageHeader("歸類標籤", { nav.pop() })
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-            Text("把識別到的細標籤併成一類，記錄頁只顯示大類。", color = P.sub, fontSize = 14.sp)
-            Spacer(Modifier.height(12.dp))
-            store.genreGroups.forEachIndexed { gi, g ->
-                val empty = g.members.isEmpty()
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                        .then(if (empty) Modifier.dashedBorder(1.dp, P.chipBorder, 18.dp) else Modifier.border(1.dp, P.chipBorder, RoundedCornerShape(18.dp)))
-                        .padding(14.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(g.name, color = P.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+    val outline = Color(0xFF9A8A8F)
+    val descriptionColor = if (P.dark) P.sub else Color(0xFF6B5A5F)
+
+    fun finishDrag() {
+        val label = dragging ?: return
+        val target = dropBounds.entries.firstOrNull { it.value.contains(dragPosition) }?.key
+        if (target != null) {
+            store.genreGroups.forEach { group ->
+                group.members = group.members.filterNot { it.equals(label, ignoreCase = true) }
+            }
+            store.genreGroups.getOrNull(target)?.let { group ->
+                group.members = (group.members + label).distinct()
+            }
+            refresh()
+        }
+        dragging = null
+    }
+
+    Box(Modifier.fillMaxSize().background(P.bg)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            PageHeader("歸類標籤", { nav.pop() })
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+                Text("把識別到的細標籤併成一類，記錄頁只顯示大類。", color = descriptionColor, fontSize = 13.sp)
+                Spacer(Modifier.height(12.dp))
+                store.genreGroups.forEachIndexed { gi, g ->
+                    val empty = g.members.isEmpty()
+                    val highlighted = dragging != null && dropBounds[gi]?.contains(dragPosition) == true
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                            .onGloballyPositioned { dropBounds[gi] = it.boundsInRoot() }
+                            .then(
+                                if (empty) Modifier.dashedBorder(1.5.dp, if (highlighted) P.ink else outline, 20.dp)
+                                else Modifier.border(1.5.dp, if (highlighted) P.ink else outline, RoundedCornerShape(20.dp))
+                            )
+                            .then(if (highlighted) Modifier.background(P.pinkSoft.copy(alpha = 0.55f)) else Modifier)
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(g.name, color = P.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Box(Modifier.size(36.dp).clickNoRipple {
+                                if (empty) {
+                                    store.genreGroups.removeAt(gi)
+                                    refresh()
+                                } else {
+                                    rename = gi
+                                    renameText = g.name
+                                }
+                            }, contentAlignment = Alignment.Center) {
+                                if (empty) Text("✕", color = P.ink, fontSize = 15.sp)
+                                else MmIcon(io.molly.music.R.drawable.ic_mm_edit, "改名", P.ink, 20.dp)
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
                         if (empty) {
-                            Text("✕", color = P.sub, fontSize = 18.sp, modifier = Modifier.clickNoRipple {
-                                store.genreGroups.removeAt(gi); refresh()
-                            }.padding(6.dp))
+                            Text("空的組：拖標籤進來。記錄頁不顯示，按 ✕ 可刪掉。", color = descriptionColor, fontSize = 12.sp, lineHeight = 19.sp)
                         } else {
-                            MmIcon(io.molly.music.R.drawable.ic_mm_edit, "改名", P.ink, 18.dp, Modifier.clickNoRipple { rename = gi; renameText = g.name })
+                            androidx.compose.foundation.layout.FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                g.members.forEach { member ->
+                                    Box(
+                                        Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(P.backBg)
+                                            .clickNoRipple {
+                                                g.members = g.members - member
+                                                refresh()
+                                            }.padding(horizontal = 12.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) { Text("$member  ✕", color = P.ink, fontSize = 13.sp, maxLines = 1) }
+                                }
+                            }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    if (empty) {
-                        Text("空的組：拖標籤進來。記錄頁不顯示，按 ✕ 可刪掉。", color = P.sub, fontSize = 13.sp)
-                    }
-                    ChipWrap(g.members, removable = true) { m ->
-                        g.members = g.members - m
-                        refresh()
-                    }
-                    if (ungrouped.isNotEmpty()) {
-                        Spacer(Modifier.height(6.dp))
-                        Text("加入：", color = P.sub, fontSize = 12.sp)
-                        ChipWrap(ungrouped, removable = false) { m ->
-                            g.members = (g.members + m).distinct()
-                            refresh()
+                    Spacer(Modifier.height(10.dp))
+                }
+                Spacer(Modifier.height(2.dp))
+                Text("還沒歸類（拖進上面的組）", color = P.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                if (ungrouped.isEmpty()) {
+                    Text("沒有未歸類的標籤", color = descriptionColor, fontSize = 13.sp)
+                } else {
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ungrouped.forEach { label ->
+                            key(label) {
+                                var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+                                Box(
+                                    Modifier.onGloballyPositioned { origin = it.boundsInRoot().topLeft }
+                                        .pointerInput(label) {
+                                            detectDragGesturesAfterLongPress(
+                                                onDragStart = { start ->
+                                                    dragging = label
+                                                    dragPosition = origin + start
+                                                },
+                                                onDragEnd = { finishDrag() },
+                                                onDragCancel = { dragging = null },
+                                                onDrag = { change, amount ->
+                                                    change.consume()
+                                                    dragPosition += amount
+                                                },
+                                            )
+                                        }
+                                ) { UngroupedGenreChip(label) }
+                            }
                         }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    Box(
+                        Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).border(1.dp, P.ink, RoundedCornerShape(22.dp))
+                            .clickNoRipple {
+                                newGroupName = ""
+                                addingGroup = true
+                            }.padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("＋ 新增一類", color = P.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+                }
+                Spacer(Modifier.height(30.dp))
             }
-            Text("還沒歸類", color = P.sub, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(8.dp))
-            if (ungrouped.isEmpty()) Text("沒有未歸類的標籤", color = P.faint, fontSize = 13.sp)
-            else ChipWrap(ungrouped, removable = false) { }
-            Spacer(Modifier.height(14.dp))
+        }
+        dragging?.let { label ->
             Box(
-                Modifier.height(44.dp).clip(RoundedCornerShape(50)).border(1.dp, P.chipBorder, RoundedCornerShape(50))
-                    .clickNoRipple {
-                        store.genreGroups.add(io.molly.music.data.GenreGroup("新的一類"))
-                        refresh()
-                    }.padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text("＋ 新增一類", color = P.ink, fontSize = 15.sp) }
-            Spacer(Modifier.height(30.dp))
+                Modifier.offset {
+                    androidx.compose.ui.unit.IntOffset(
+                        (dragPosition.x - 44f).roundToInt(),
+                        (dragPosition.y - 28f).roundToInt(),
+                    )
+                }.zIndex(20f)
+            ) {
+                Box(Modifier.clip(RoundedCornerShape(20.dp)).background(P.bg)) { UngroupedGenreChip(label) }
+            }
         }
     }
+
     rename?.let { gi ->
         AlertDialog(
             onDismissRequest = { rename = null },
@@ -186,23 +278,41 @@ fun GenreGroupsScreen(store: Store, nav: Nav) {
             confirmButton = {
                 TextButton(onClick = {
                     store.genreGroups.getOrNull(gi)?.name = renameText.trim().ifBlank { store.genreGroups[gi].name }
-                    refresh(); rename = null
+                    refresh()
+                    rename = null
                 }) { Text("儲存", color = P.ink) }
             },
-            dismissButton = { TextButton(onClick = { rename = false.let { null } ; rename = null }) { Text("取消", color = P.ink) } },
+            dismissButton = { TextButton(onClick = { rename = null }) { Text("取消", color = P.ink) } },
+        )
+    }
+    if (addingGroup) {
+        AlertDialog(
+            onDismissRequest = { addingGroup = false },
+            containerColor = P.card,
+            title = { Text("新增一類", color = P.ink, fontWeight = FontWeight.Bold) },
+            text = { LabeledField("類別名稱", newGroupName, { newGroupName = it }, "例如 輕音樂") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val name = newGroupName.trim()
+                        if (name.isNotEmpty()) {
+                            store.genreGroups.add(io.molly.music.data.GenreGroup(name))
+                            refresh()
+                            addingGroup = false
+                        }
+                    },
+                    enabled = newGroupName.isNotBlank(),
+                ) { Text("新增", color = P.ink) }
+            },
+            dismissButton = { TextButton(onClick = { addingGroup = false }) { Text("取消", color = P.ink) } },
         )
     }
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun ChipWrap(items: List<String>, removable: Boolean, onClick: (String) -> Unit) {
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.forEach { m ->
-            Box(
-                Modifier.height(36.dp).clip(RoundedCornerShape(50)).background(P.pinkSoft).clickNoRipple { onClick(m) }.padding(horizontal = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text(if (removable) "$m ✕" else m, color = P.ink, fontSize = 13.sp) }
-        }
-    }
+private fun UngroupedGenreChip(label: String) {
+    Box(
+        Modifier.height(40.dp).dashedBorder(1.5.dp, P.ink, 20.dp).padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, color = P.ink, fontSize = 13.sp, maxLines = 1) }
 }
