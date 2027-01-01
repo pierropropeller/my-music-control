@@ -37,7 +37,6 @@ jobs:
             CvXQo2f6YMCXNRYwYBiGL7745MsYti/eg+Gv2R3P/oUjIrPeRYpsrBpoUZWRkZHxjsgsWvZsxvb25nbExP7N2eT08owvLTbNPu/Y
             riWfWO/AMuWszfn0YNwfjbus024P+/2dvb29/MydZrNZmP3mDdvrtg5YE/9782aH7bCJawWebbHQiwNTspkXsEvPcZ4v49A2W8wX
             5r2YS/at7fElPudLHPiWw9y99zIIbc9twsuKfqxsp8a9gHKKyM7IhsmUWQ9gTO1nNRYwYBiGL7745MsYti/eg+Gv2R3P/oUjIrPe
-            H4sICFu5N2sCA21vbGx5bXVzaWMtMC4xLjkucGF0Y2gArDzLbiNJcnd9RY4Ar4tNKsW3SC003dSjZ4WV1IKk6cFisehJViXJWhWr
           MOLLYMUSIC_PATCH
             tr -d '[:space:]' < "$RUNNER_TEMP/mollymusic-0.1.9.patch.b64" | base64 -d | gzip -d > "$RUNNER_TEMP/mollymusic-0.1.9.patch"
             git apply --check "$RUNNER_TEMP/mollymusic-0.1.9.patch"
