@@ -1,0 +1,92 @@
+name: Publish MollyMusic 0.1.8 signed release
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/mollymusic-0.1.8-signed-release.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Restore private release signing configuration
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MOLLYMUSIC_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.MOLLYMUSIC_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MOLLYMUSIC_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MOLLYMUSIC_KEY_PASSWORD }}
+        run: |
+          : "${KEYSTORE_BASE64:?Missing MOLLYMUSIC_KEYSTORE_BASE64}"
+          : "${STORE_PASSWORD:?Missing MOLLYMUSIC_KEYSTORE_PASSWORD}"
+          : "${KEY_ALIAS:?Missing MOLLYMUSIC_KEY_ALIAS}"
+          : "${KEY_PASSWORD:?Missing MOLLYMUSIC_KEY_PASSWORD}"
+          SIGNING_DIR="$RUNNER_TEMP/mollymusic-signing"
+          mkdir -p "$SIGNING_DIR"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > "$SIGNING_DIR/mollymusic-release.keystore"
+          test -s "$SIGNING_DIR/mollymusic-release.keystore"
+          {
+            printf 'release.storePassword=%s\n' "$STORE_PASSWORD"
+            printf 'release.keyAlias=%s\n' "$KEY_ALIAS"
+            printf 'release.keyPassword=%s\n' "$KEY_PASSWORD"
+          } > "$SIGNING_DIR/signing.properties"
+          chmod 600 "$SIGNING_DIR/mollymusic-release.keystore" "$SIGNING_DIR/signing.properties"
+
+      - name: Install Android 36 build tools
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Build signed release APK
+        env:
+          MOLLYMUSIC_SIGNING_DIR: ${{ runner.temp }}/mollymusic-signing
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Verify signature and prepare release package
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | head -n 3
+          cp "$APK" MollyMusic_0.1.8-release.apk
+          sha256sum MollyMusic_0.1.8-release.apk
+
+      - name: Remove temporary signing material
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/mollymusic-signing"
+
+      - name: Update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.8
+          target_commitish: ${{ github.sha }}
+          name: MollyMusic 0.1.8
+          body: |
+            Records page and genre-group editor fixes.
+
+            Signed release APK: MollyMusic_0.1.8-release.apk (io.molly.music), signed using the private release key supplied through GitHub Secrets.
+
+            Independent debug APK: MollyMusic_0.1.8-debug.apk (io.molly.music.debug), shown as MollyMusic Debug and installed separately.
+
+            A new signing key does not match any earlier unavailable signing key. Back up local records before replacing or uninstalling an existing app.
+          draft: false
+          prerelease: false
+          overwrite_files: false
+          files: |
+            MollyMusic_0.1.8-release.apk
+            MollyMusic_0.1.8-debug.apk
