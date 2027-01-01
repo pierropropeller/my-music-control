@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -81,15 +82,18 @@ fun PlaylistsScreen(store: Store, nav: Nav) {
                     Modifier.size(48.dp).clip(CircleShape).background(P.pinkSoft).clickNoRipple { store.playlistGrid = !store.playlistGrid; store.touch() },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(if (store.playlistGrid) Icons.Outlined.FormatListBulleted else Icons.Outlined.GridView, "切換排列", tint = P.ink, modifier = Modifier.size(24.dp))
+                    MmIcon(if (store.playlistGrid) io.molly.music.R.drawable.ic_mm_view_list else io.molly.music.R.drawable.ic_mm_view_grid, "切換排列", P.ink, 24.dp)
                 }
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                tabs.forEach { t -> Pill(t ?: "全部", filter == t, { filter = t }) }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    tabs.forEach { t -> Pill(t ?: "全部", filter == t, { filter = t }, hPad = 16.dp, borderColor = P.ink) }
+                }
+                Spacer(Modifier.width(8.dp))
                 Box(
-                    Modifier.size(44.dp).clip(CircleShape).border(1.dp, P.chipBorder, CircleShape).clickNoRipple { nav.push(Screen.PlaylistTags) },
+                    Modifier.size(44.dp).clip(CircleShape).border(1.5.dp, P.ink, CircleShape).clickNoRipple { nav.push(Screen.PlaylistTags) },
                     contentAlignment = Alignment.Center,
-                ) { MmIcon(io.molly.music.R.drawable.ic_mm_edit, "管理標籤", P.ink, 20.dp) }
+                ) { MmIcon(io.molly.music.R.drawable.ic_mm_edit, "管理標籤", P.ink, 22.dp) }
             }
             Spacer(Modifier.height(14.dp))
             if (store.playlists.isEmpty()) {
@@ -166,7 +170,7 @@ fun PlaylistsScreen(store: Store, nav: Nav) {
                                 Text(p.genres.joinToString(" · "), color = P.sub, fontSize = 13.sp)
                             }
                             if (p.link.isNotBlank()) {
-                                PlayJump(p.link.isNotBlank()) { openLink(ctx, p.link) }
+                                PlayJump(p.link.isNotBlank(), framed = false) { openLink(ctx, p.link) }
                             }
                         }
                         HairLine()
@@ -175,7 +179,7 @@ fun PlaylistsScreen(store: Store, nav: Nav) {
                 }
             }
         }
-        AddFab({ nav.push(Screen.EditPlaylist(null)) }, Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 22.dp, bottom = 22.dp))
+        AddFab({ nav.push(Screen.EditPlaylist(null)) }, Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 22.dp))
     }
 }
 
@@ -286,11 +290,13 @@ fun EditPlaylistScreen(store: Store, nav: Nav, id: String?) {
                 Column(Modifier.fillMaxWidth()) {
                     SectionLabel("底色")
                     Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         CoverColors.forEachIndexed { i, c ->
                             Box(
-                                Modifier.size(40.dp).clip(CircleShape).then(if (i == color) Modifier.border(2.dp, P.ink, CircleShape) else Modifier).padding(5.dp)
-                                    .clip(CircleShape).background(c).border(1.dp, Color(0x33000000), CircleShape).clickNoRipple { color = i }
+                                Modifier.size(48.dp).clip(CircleShape)
+                                    .then(if (i == color) Modifier.border(2.dp, P.ink, CircleShape) else Modifier)
+                                    .padding(5.dp).clip(CircleShape).background(c)
+                                    .border(1.dp, P.ink, CircleShape).clickNoRipple { color = i }
                             )
                         }
                     }
@@ -301,7 +307,9 @@ fun EditPlaylistScreen(store: Store, nav: Nav, id: String?) {
                         CoverIcons.forEach { ic ->
                             val sel = ic == icon
                             Box(
-                                Modifier.size(46.dp).clip(CircleShape).border(if (sel) 2.dp else 1.dp, if (sel) P.ink else P.chipBorder, CircleShape).clickNoRipple { icon = ic },
+                                Modifier.size(48.dp).clip(CircleShape)
+                                    .then(if (sel) Modifier.border(2.dp, P.ink, CircleShape) else Modifier)
+                                    .clickNoRipple { icon = ic },
                                 contentAlignment = Alignment.Center
                             ) { MmIcon(coverIconRes(ic), ic, P.ink, 24.dp) }
                         }
@@ -314,7 +322,7 @@ fun EditPlaylistScreen(store: Store, nav: Nav, id: String?) {
             LabeledField("連結", link, { link = it; fetchFailed = false }, "貼上歌單連結", trailing = {
                 Box(Modifier.size(46.dp).clip(CircleShape).background(P.ink).clickNoRipple { tryFetch() }, contentAlignment = Alignment.Center) {
                     if (fetching) CircularProgressIndicator(Modifier.size(20.dp), color = P.onInk, strokeWidth = 2.dp)
-                    else Icon(Icons.Outlined.Refresh, "讀取封面", tint = P.onInk, modifier = Modifier.size(24.dp))
+                    else MmIcon(io.molly.music.R.drawable.ic_mm_refresh, "讀取封面", P.onInk, 24.dp)
                 }
             })
             if (fetchFailed) {
@@ -332,18 +340,11 @@ fun EditPlaylistScreen(store: Store, nav: Nav, id: String?) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     genreChoices.forEach { g ->
                         val sel = g in genres
-                        Box(
-                            Modifier.height(44.dp).clip(RoundedCornerShape(50))
-                                .background(if (sel) P.pink else Color.Transparent)
-                                .border(1.dp, if (sel) P.pink else P.chipBorder, RoundedCornerShape(50))
-                                .clickNoRipple { if (sel) genres.remove(g) else genres.add(g) }
-                                .padding(horizontal = 18.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(g, color = if (sel && P.dark) Color(0xFF161213) else P.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        }
+                        Pill(g, sel, {
+                            if (sel) genres.remove(g) else genres.add(g)
+                        }, hPad = 16.dp, borderColor = P.ink)
                     }
-                    Box(Modifier.height(44.dp).clip(RoundedCornerShape(50)).border(1.dp, P.chipBorder, RoundedCornerShape(50)).clickNoRipple { tagDialog = true }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.height(44.dp).clip(RoundedCornerShape(50)).border(1.5.dp, P.ink, RoundedCornerShape(50)).clickNoRipple { tagDialog = true }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                         Text("＋ 加標籤", color = P.ink, fontSize = 15.sp)
                     }
                 }
@@ -417,17 +418,26 @@ fun EditPlaylistScreen(store: Store, nav: Nav, id: String?) {
 
 @Composable
 fun LabeledField(label: String, value: String, onChange: (String) -> Unit, placeholder: String, trailing: (@Composable () -> Unit)? = null) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(16.dp)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 68.dp).clip(RoundedCornerShape(16.dp)).background(P.field)
-            .border(1.2.dp, P.ink.copy(alpha = 0.75f), RoundedCornerShape(16.dp)).padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().heightIn(min = 82.dp).clip(shape)
+            // Every field shares the mockup contract: transparent, gray at rest, black on focus.
+            .border(if (focused) 1.5.dp else 1.dp, if (focused) P.ink else P.chipBorder, shape)
+            .padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text(label, color = P.sub, fontSize = 12.sp)
-            Spacer(Modifier.height(2.dp))
+            Text(label, color = P.sub, fontSize = 12.sp, lineHeight = 16.sp)
+            Spacer(Modifier.height(6.dp))
             Box {
-                if (value.isEmpty()) Text(placeholder, color = P.faint, fontSize = 17.sp)
-                BasicTextField(value, onChange, singleLine = true, textStyle = TextStyle(color = P.ink, fontSize = 17.sp), cursorBrush = SolidColor(P.ink), modifier = Modifier.fillMaxWidth())
+                if (value.isEmpty()) Text(placeholder, color = P.faint, fontSize = 17.sp, lineHeight = 24.sp)
+                BasicTextField(
+                    value, onChange, singleLine = true,
+                    textStyle = TextStyle(color = P.ink, fontSize = 17.sp, lineHeight = 24.sp),
+                    cursorBrush = SolidColor(P.ink),
+                    modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+                )
             }
         }
         trailing?.invoke()

@@ -2,6 +2,7 @@ package io.molly.music.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import io.molly.music.Nav
 import io.molly.music.data.Play
 import io.molly.music.data.Store
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalFoundationApi::class)
 fun Modifier.combinedClickableSafe(onClick: () -> Unit, onLongClick: () -> Unit): Modifier =
@@ -127,12 +129,15 @@ fun GenreGroupsScreen(store: Store, nav: Nav) {
     var dragging by remember { mutableStateOf<String?>(null) }
     var dragPosition by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     val dropBounds = remember { mutableStateMapOf<Int, androidx.compose.ui.geometry.Rect>() }
+    val scrollState = rememberScrollState()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var scrollViewport by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val grouped = store.genreGroups.flatMap { it.members }.toSet()
     val ungrouped = (store.plays.flatMap { store.rawGenres(it) } + store.genres)
         .map { it.trim() }
         .filter { it.isNotEmpty() && it != "Unknown" && it !in grouped && store.genreGroups.none { g -> g.name == it } }
         .distinct()
-    val outline = Color(0xFF9A8A8F)
+    val outline = Color(0xFFA39DA0)
     val descriptionColor = if (P.dark) P.sub else Color(0xFF6B5A5F)
 
     fun finishDrag() {
@@ -150,10 +155,33 @@ fun GenreGroupsScreen(store: Store, nav: Nav) {
         dragging = null
     }
 
+    // Keep scrolling while a dragged pill is held at either edge, even if the finger is stationary.
+    LaunchedEffect(dragging) {
+        if (dragging == null) return@LaunchedEffect
+        val edge = with(density) { 88.dp.toPx() }
+        val step = with(density) { 10.dp.toPx() }
+        while (true) {
+            val top = scrollViewport.top + edge
+            val bottom = scrollViewport.bottom - edge
+            val amount = when {
+                scrollViewport == androidx.compose.ui.geometry.Rect.Zero -> 0f
+                dragPosition.y < top -> -step
+                dragPosition.y > bottom -> step
+                else -> 0f
+            }
+            if (amount != 0f) scrollState.scrollBy(amount)
+            delay(16)
+        }
+    }
+
     Box(Modifier.fillMaxSize().background(P.bg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             PageHeader("歸類標籤", { nav.pop() })
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(scrollState)
+                    .onGloballyPositioned { scrollViewport = it.boundsInRoot() }
+                    .padding(horizontal = 20.dp)
+            ) {
                 Text("把識別到的細標籤併成一類，記錄頁只顯示大類。", color = descriptionColor, fontSize = 13.sp)
                 Spacer(Modifier.height(12.dp))
                 store.genreGroups.forEachIndexed { gi, g ->

@@ -132,7 +132,7 @@ fun MuteSummaryCard(store: Store, nav: Nav) {
         else -> "不靜音"
     }
     Column(
-        Modifier.fillMaxWidth(0.48f).aspectRatio(1f).clip(RoundedCornerShape(24.dp)).background(Color(0xFF161213))
+        Modifier.fillMaxWidth(0.48f).aspectRatio(1f).clip(RoundedCornerShape(24.dp)).background(Color(0xFF161617))
             .clickNoRipple { nav.push(Screen.MuteAll) }.padding(14.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -155,7 +155,7 @@ fun SceneProgressBar(store: Store, modifier: Modifier = Modifier) {
     val pl = io.molly.music.scene.SceneRunState.playlist
     val scene = store.scenes.firstOrNull { it.id == id }
     Row(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFF161213)).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFF161617)).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -178,7 +178,7 @@ fun SceneProgressBar(store: Store, modifier: Modifier = Modifier) {
             Box(Modifier.clip(RoundedCornerShape(50)).background(Color.White).clickNoRipple {
                 io.molly.music.scene.SceneRunner.execute(io.molly.music.MollyApp.instance, scene)
             }.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                Text("重試", color = Color(0xFF161213), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("重試", color = Color(0xFF161617), fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         } else if (phase != "connecting") {
             Text("✓", color = Color.White, fontSize = 18.sp, modifier = Modifier.clickNoRipple { io.molly.music.scene.SceneRunState.sceneId = null })
@@ -190,7 +190,7 @@ fun SceneProgressBar(store: Store, modifier: Modifier = Modifier) {
 fun EmptySceneSlot(onClick: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp))
-            .dashedBorder(2.dp, Color(0xFF9A8A8F), 24.dp)
+            .dashedBorder(2.dp, Color(0xFFA39DA0), 24.dp)
             .clickNoRipple(onClick)
             .padding(14.dp),
         verticalArrangement = Arrangement.Center,
@@ -207,7 +207,7 @@ fun AddPlaceSlot(store: Store) {
     var add by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp))
-            .dashedBorder(2.dp, Color(0xFF9A8A8F), 24.dp)
+            .dashedBorder(2.dp, Color(0xFFA39DA0), 24.dp)
             .clickNoRipple { add = true }
             .padding(14.dp),
         verticalArrangement = Arrangement.Center,
@@ -323,7 +323,7 @@ fun SceneCard(store: Store, s: Scene, nav: Nav) {
                     Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White.copy(alpha = 0.92f))
                         .clickNoRipple { io.molly.music.scene.SceneRunner.execute(io.molly.music.MollyApp.instance, s) },
                     contentAlignment = Alignment.Center,
-                ) { Text("▶", color = Color(0xFF161213), fontSize = 16.sp) }
+                ) { MmIcon(io.molly.music.R.drawable.ic_mm_play, "播放場景", MmBlack2, 18.dp) }
             }
             Column {
                 Text(s.name, color = fg, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -338,7 +338,7 @@ fun SceneCard(store: Store, s: Scene, nav: Nav) {
 fun SceneCoverFill(covers: List<String>) {
     val bitmaps = covers.mapNotNull { rememberCover(it) }
     if (bitmaps.isEmpty()) {
-        Box(Modifier.fillMaxSize().background(Color(0xFF161213)))
+        Box(Modifier.fillMaxSize().background(Color(0xFF161617)))
         return
     }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {

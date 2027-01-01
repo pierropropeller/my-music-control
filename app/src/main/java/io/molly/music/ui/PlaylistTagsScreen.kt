@@ -56,13 +56,13 @@ fun PlaylistTagsScreen(store: Store, nav: Nav) {
                     }.padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("≡", color = P.sub, fontSize = 20.sp, modifier = Modifier.padding(end = 12.dp))
+                    MmIcon(io.molly.music.R.drawable.ic_mm_drag_handle, "拖動排序", P.sub, 20.dp, Modifier.padding(end = 12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(tag, color = P.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text("$count 張歌單", color = P.sub, fontSize = 13.sp)
                     }
                     MmIcon(io.molly.music.R.drawable.ic_mm_edit, "改名", P.ink, 20.dp, Modifier.clickNoRipple { rename = tag; renameText = tag }.padding(8.dp))
-                    Text("🗑", color = P.danger, fontSize = 18.sp, modifier = Modifier.clickNoRipple {
+                    MmIcon(io.molly.music.R.drawable.ic_mm_delete, "刪除標籤", P.danger, 20.dp, Modifier.clickNoRipple {
                         store.playlists.forEach { it.genres.remove(tag) }
                         store.genres.remove(tag)
                         refresh()

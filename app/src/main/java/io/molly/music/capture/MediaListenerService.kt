@@ -185,12 +185,12 @@ class MediaListenerService : NotificationListenerService() {
         positionMs: Long, speed: Float, durationMs: Long,
     ) {
         val cur = synchronized(active) { active[pkg] } ?: return
-        if (!playing) {
-            if (NowPlaying.pkg == pkg) NowPlaying.clear(pkg)
-            return
-        }
+        val previousPosition = if (NowPlaying.pkg == pkg && NowPlaying.active) NowPlaying.positionNow() else 0L
+        val previousDuration = if (NowPlaying.pkg == pkg) NowPlaying.durationMs else 0L
+        // Pausing is still a useful now-playing state: retain it with a resume button while open.
         NowPlaying.update(cur.id, pkg, label, cur.title.ifBlank { title }, cur.artist.ifBlank { artist },
-            true, if (positionMs >= 0) positionMs else 0L, speed, durationMs)
+            playing, if (positionMs >= 0) positionMs else previousPosition, speed,
+            if (durationMs > 0L) durationMs else previousDuration)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
@@ -204,7 +204,7 @@ class MediaListenerService : NotificationListenerService() {
             cur.removedAt = now
             cur.playing = false
         }
-        NowPlaying.clear(sbn.packageName)
+        NowPlaying.pause(sbn.packageName)
     }
 
     private fun lookupGenreAsync(playId: Long, title: String, artist: String, mediaId: String? = null) {

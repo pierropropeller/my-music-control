@@ -120,17 +120,23 @@ private fun slotDelta(from: Int, to: Int, cellW: Float, cellH: Float, cols: Int)
     return IntOffset((x(to) - x(from)).roundToInt(), (y(to) - y(from)).roundToInt())
 }
 
-/** Outline play triangle used on playlist list and grid. */
+/** Molly's supplied outline play icon; framed on grid covers, bare on list rows. */
 @Composable
-fun PlayJump(enabled: Boolean, onClick: () -> Unit) {
+fun PlayJump(enabled: Boolean, framed: Boolean = true, onClick: () -> Unit) {
     if (!enabled) return
+    if (!framed) {
+        Box(Modifier.size(40.dp).clickNoRipple(onClick), contentAlignment = Alignment.Center) {
+            MmIcon(io.molly.music.R.drawable.ic_mm_play_outline, "播放歌單", P.ink, 26.dp)
+        }
+        return
+    }
     Box(
-        Modifier.size(36.dp).clip(CircleShape)
-            .background(if (P.dark) Color(0xFF2A2426) else Color(0xFFFFF6F7))
-            .border(1.dp, P.chipBorder, CircleShape)
+        Modifier.size(38.dp).clip(CircleShape)
+            .background(P.card)
+            .border(1.5.dp, P.ink, CircleShape)
             .clickNoRipple(onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text("▷", color = P.ink, fontSize = 16.sp)
+        MmIcon(io.molly.music.R.drawable.ic_mm_play_outline, "播放歌單", P.ink, 20.dp)
     }
 }

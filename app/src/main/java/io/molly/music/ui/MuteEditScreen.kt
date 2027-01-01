@@ -69,7 +69,7 @@ private fun RestoreRow(minutes: Int, onClick: () -> Unit) {
 @Composable
 private fun MuteCardBox(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).border(1.5.dp, Color(0xFF9A8A8F), RoundedCornerShape(20.dp))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).border(1.5.dp, Color(0xFFA39DA0), RoundedCornerShape(20.dp))
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
         content = content,

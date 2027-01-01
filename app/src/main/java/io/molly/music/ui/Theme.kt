@@ -11,6 +11,19 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
+/** Exact colour tokens from Molly's mockup comparison. */
+val MmBlack = Color(0xFF171315)
+val MmDarkGray = Color(0xFF6B5A5F)
+val MmOffWhite = Color(0xFFFFF7F8)
+val MmLightPink = Color(0xFFF7D4DA)
+val MmGray = Color(0xFFA39DA0)
+val MmBlack2 = Color(0xFF161617)
+val MmRed = Color(0xFF9B1B3A)
+val MmWhite = Color(0xFFFFFFFF)
+val MmLightPink2 = Color(0xFFEFC3CA)
+val MmBlack3 = Color(0xFF0A0A0B)
+val MmLightPink3 = Color(0xFFFBE9EC)
+
 data class Palette(
     val bg: Color,
     val card: Color,
@@ -30,39 +43,39 @@ data class Palette(
 )
 
 val LightPalette = Palette(
-    bg = Color(0xFFFCE3E6),
-    card = Color(0xFFFDECEE),
-    ink = Color(0xFF141414),
-    sub = Color(0xFF8C7F82),
-    faint = Color(0xFFB9A9AC),
-    line = Color(0xFFE9CDD1),
-    pink = Color(0xFFF4C3CB),
-    pinkSoft = Color(0xFFF8D5DA),
-    chipBorder = Color(0xFFD9BFC3),
-    field = Color(0xFFFCEDEF),
-    backBg = Color(0xFFF3CDD3),
-    navBg = Color(0xFFFDF1F2),
+    bg = MmLightPink3,
+    card = MmOffWhite,
+    ink = MmBlack,
+    sub = MmDarkGray,
+    faint = MmGray,
+    line = MmLightPink2,
+    pink = MmLightPink,
+    pinkSoft = MmLightPink,
+    chipBorder = MmGray,
+    field = Color.Transparent,
+    backBg = MmLightPink,
+    navBg = MmOffWhite,
     dark = false,
-    danger = Color(0xFFC2455A),
-    onInk = Color(0xFFFFFFFF),
+    danger = MmRed,
+    onInk = MmOffWhite,
 )
 
 val DarkPalette = Palette(
-    bg = Color(0xFF090909),
-    card = Color(0xFF1B1B1D),
-    ink = Color(0xFFF6D3D9),
-    sub = Color(0xFFA89A9E),
-    faint = Color(0xFF6E6468),
-    line = Color(0xFF2A2A2C),
-    pink = Color(0xFFF6D3D9),
-    pinkSoft = Color(0xFF2A2426),
-    chipBorder = Color(0xFF3A3A3C),
-    field = Color(0xFF141414),
-    backBg = Color(0xFF2A2426),
-    navBg = Color(0xFF1B1B1D),
+    bg = MmBlack3,
+    card = MmBlack2,
+    ink = MmLightPink2,
+    sub = MmGray,
+    faint = MmDarkGray,
+    line = MmDarkGray,
+    pink = MmLightPink2,
+    pinkSoft = MmBlack2,
+    chipBorder = MmDarkGray,
+    field = Color.Transparent,
+    backBg = MmBlack2,
+    navBg = MmBlack2,
     dark = true,
-    danger = Color(0xFFF08A9B),
-    onInk = Color(0xFF1B1416),
+    danger = MmLightPink,
+    onInk = MmBlack2,
 )
 
 val LocalPalette = staticCompositionLocalOf { LightPalette }
@@ -98,7 +111,7 @@ fun MollyTheme(appearance: String, content: @Composable () -> Unit) {
 
 /** Playlist cover colours, left to right on pages 10 and 12. */
 val CoverColors = listOf(
-    Color(0xFFF4C3CB), Color(0xFFF6D3C4), Color(0xFFF6E3A8), Color(0xFFE6EBB0),
+    MmLightPink, Color(0xFFF6D3C4), Color(0xFFF6E3A8), Color(0xFFE6EBB0),
     Color(0xFFCFE8BE), Color(0xFFC3E6DC), Color(0xFFC6DDF2),
 )
 val CoverIcons = listOf("headphones", "music", "moon", "bolt", "coffee", "sun", "heart", "star", "leaf", "car")

@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +32,7 @@ import io.molly.music.data.Store
 @Composable
 fun SearchScreen(store: Store, nav: Nav) {
     var q by remember { mutableStateOf("") }
+    var fieldFocused by remember { mutableStateOf(false) }
     var genre by remember { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -39,14 +41,14 @@ fun SearchScreen(store: Store, nav: Nav) {
         PageHeader("搜索", { if (q.isNotBlank()) store.addRecent(q); nav.pop() })
         Box(
             Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(60.dp).clip(RoundedCornerShape(50))
-                .border(1.5.dp, P.ink, RoundedCornerShape(50)).padding(horizontal = 22.dp),
+                .border(if (fieldFocused) 1.5.dp else 1.dp, if (fieldFocused) P.ink else P.chipBorder, RoundedCornerShape(50)).padding(horizontal = 22.dp),
             contentAlignment = Alignment.CenterStart
         ) {
             if (q.isEmpty()) Text("歌名、歌手、專輯", color = P.faint, fontSize = 17.sp)
             BasicTextField(
                 value = q, onValueChange = { q = it; genre = null }, singleLine = true,
                 textStyle = TextStyle(color = P.ink, fontSize = 17.sp), cursorBrush = SolidColor(P.ink),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus)
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { fieldFocused = it.isFocused }
             )
         }
         if (q.isBlank()) {
@@ -260,7 +262,7 @@ fun BadgeSample(store: Store, style: String) {
 @Composable
 fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).border(1.5.dp, Color(0xFF9A8A8F), RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).border(1.5.dp, Color(0xFFA39DA0), RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 4.dp),
         content = content,
     )
 }

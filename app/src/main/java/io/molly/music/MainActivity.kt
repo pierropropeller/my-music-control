@@ -52,12 +52,15 @@ class Nav {
 class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
+        // A paused player is cached only while this app stays open. Recents / relaunch clears it.
+        io.molly.music.capture.NowPlaying.onAppForeground()
         // Start or stop scene watching to match the scenes she has now.
         SceneMonitorService.startIfNeeded(this)
     }
 
     override fun onStop() {
         super.onStop()
+        io.molly.music.capture.NowPlaying.onAppBackground()
         (application as MollyApp).store.flush()
         // Leaving the app while editing a scene must not leave the preview volume behind.
         io.molly.music.scene.VolumePreview.restore(this)
@@ -87,7 +90,8 @@ fun AppRoot(store: Store) {
     val top = nav.stack.lastOrNull()
     val showNav = top == null || top == Screen.NowPlaying
     Box(Modifier.fillMaxSize().background(P.bg)) {
-        Box(Modifier.fillMaxSize().then(if (showNav) Modifier.padding(bottom = 88.dp) else Modifier)) {
+        // Reserve 64dp app nav + 24dp above system nav + 32dp clear air above the app nav.
+        Box(Modifier.fillMaxSize().then(if (showNav) Modifier.navigationBarsPadding().padding(bottom = 120.dp) else Modifier)) {
             if (top == null) {
                 when (nav.tab) {
                     Tab.RECORDS -> RecordsScreen(store, nav)

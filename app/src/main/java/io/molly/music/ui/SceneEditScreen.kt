@@ -162,7 +162,7 @@ fun EditSceneScreen(store: Store, nav: Nav, id: String?) {
             Spacer(Modifier.height(12.dp))
             // 18:01 「自動設媒體音量」
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).border(1.5.dp, Color(0xFF9A8A8F), RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 8.dp)
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).border(1.5.dp, Color(0xFFA39DA0), RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("自動設媒體音量", color = P.ink, fontSize = 15.sp, modifier = Modifier.weight(1f))

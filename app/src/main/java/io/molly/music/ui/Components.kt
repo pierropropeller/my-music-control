@@ -177,46 +177,49 @@ fun glyphIcon(name: String): ImageVector = when (name) {
     else -> Icons.Outlined.MusicNote
 }
 
-/** Black vinyl record with a coloured label. */
+/** Black vinyl record with a coloured label, matching the supplied vinyl SVG. */
 @Composable
 fun Vinyl(size: Dp, label: Color, icon: String, cover: androidx.compose.ui.graphics.ImageBitmap? = null, labelText: String? = null, uploadBadge: Boolean = false, onUpload: (() -> Unit)? = null) {
+    val pinkRecord = P.dark
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        val pinkRecord = P.dark
         Canvas(Modifier.size(size)) {
-            val r = this.size.minDimension / 2
-            drawCircle(if (pinkRecord) Color(0xFFF3C2CB) else Color(0xFF0E0E0E), r)
-            // grooves
-            var rr = r * 0.95f
-            while (rr > r * 0.56f) {
-                drawCircle(if (pinkRecord) Color(0xFFE3A4B1) else Color(0xFF262626), rr, style = Stroke(width = r * 0.012f))
-                rr -= r * 0.045f
+            val r = this.size.minDimension / 2f
+            drawCircle(if (pinkRecord) MmLightPink2 else MmBlack, r)
+            val period = 5.dp.toPx()
+            val band = if (pinkRecord) 2.dp.toPx() else 3.dp.toPx()
+            var n = 0
+            while (true) {
+                val inner = n * period + band
+                if (inner >= r) break
+                val outer = minOf((n + 1) * period, r)
+                val w = outer - inner
+                if (w > 0f) drawCircle(if (pinkRecord) Color(0xFFD9A0AB) else Color(0xFF3A3236), inner + w / 2f, style = Stroke(width = w))
+                n++
             }
-            drawCircle(if (pinkRecord) Color(0xFFE8B0BA) else Color(0xFF1A1A1A), r * 0.56f)
         }
-        // Dark mode: pink grooves + dark icon well (mockup 深色歌單). Light mode keeps the colour well.
+        // Dark mode: pink grooves + dark icon well. Light mode keeps Molly's chosen label colour.
         val well = when {
             cover != null -> Color.Transparent
-            P.dark -> Color(0xFF2A2426)
+            P.dark -> P.card
             else -> label
         }
-        val iconTint = if (P.dark) Color(0xFFF6D3D9) else Color(0xFF1A1A1A)
         Box(Modifier.size(size * 0.52f).clip(CircleShape).background(well), contentAlignment = Alignment.Center) {
             if (cover != null) {
                 androidx.compose.foundation.Image(cover, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             } else if (labelText != null) {
-                Text(labelText, color = if (P.dark) Color(0xFFB9A8AC) else Color(0xFF6B5A5D), fontSize = (size.value * 0.075f).sp)
+                Text(labelText, color = P.sub, fontSize = (size.value * 0.075f).sp)
             } else {
-                MmIcon(coverIconRes(icon), null, iconTint, size * 0.24f)
+                MmIcon(coverIconRes(icon), null, P.ink, size * 0.24f)
             }
         }
         if (uploadBadge) {
             Box(
                 Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 2.dp).size(size * 0.27f).clip(CircleShape)
-                    .background(Color(0xFF141414)).border(3.dp, P.bg, CircleShape)
+                    .background(P.ink).border(3.dp, P.bg, CircleShape)
                     .clickNoRipple { onUpload?.invoke() },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Outlined.FileUpload, "上載封面", tint = Color.White, modifier = Modifier.size(size * 0.14f))
+                MmIcon(io.molly.music.R.drawable.ic_mm_upload, "上載封面", P.onInk, size * 0.14f)
             }
         }
     }
@@ -313,7 +316,7 @@ enum class Tab(val label: String) { RECORDS("記錄"), PLAYLISTS("歌單"), SCEN
 fun BottomNav(current: Tab, onSelect: (Tab) -> Unit) {
     // Hug the four tabs: no full-width bar and no SpaceAround creating empty side gaps.
     Box(
-        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 24.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -325,9 +328,9 @@ fun BottomNav(current: Tab, onSelect: (Tab) -> Unit) {
         ) {
             Tab.entries.forEach { t ->
                 val sel = t == current
-                val pill = if (P.dark) Color(0xFFF6D3D9) else Color(0xFF161213)
-                val onPill = if (P.dark) Color(0xFF161213) else Color(0xFFFFF6F7)
-                val idle = if (P.dark) Color(0xFFA39DA0) else Color(0xFF6E6468)
+                val pill = P.ink
+                val onPill = P.onInk
+                val idle = P.sub
                 Row(
                     Modifier.then(if (sel) Modifier.wrapContentWidth() else Modifier.width(56.dp))
                         .height(48.dp).clip(RoundedCornerShape(24.dp))

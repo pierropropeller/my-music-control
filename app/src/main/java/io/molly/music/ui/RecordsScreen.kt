@@ -218,9 +218,9 @@ fun RecordsScreen(store: Store, nav: Nav) {
                 contentAlignment = Alignment.Center,
             ) { MmIcon(R.drawable.ic_mm_edit, "改標籤", P.ink, 22.dp) }
         }
-        // 18:01 page 37: 「播放中」 card, only while another app is really playing.
+        // Keep the card for a paused session too; it disappears only after leaving and re-entering.
         val np = io.molly.music.capture.NowPlaying
-        if (np.active && np.playing) {
+        if (np.active) {
             Spacer(Modifier.height(12.dp))
             NowPlayingCard { nav.push(Screen.NowPlaying) }
         }
@@ -261,27 +261,33 @@ fun RecordsScreen(store: Store, nav: Nav) {
 fun NowPlayingCard(onClick: () -> Unit) {
     val np = io.molly.music.capture.NowPlaying
     var tick by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); tick++ } }
+    LaunchedEffect(Unit) {
+        while (true) {
+            np.refreshFromController()
+            kotlinx.coroutines.delay(500)
+            tick++
+        }
+    }
     tick
     val frac = if (np.durationMs > 0) (np.positionNow().toFloat() / np.durationMs).coerceIn(0f, 1f) else 0f
     val cardShape = RoundedCornerShape(26.dp)
     Row(
         Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(cardShape)
             .background(Color(0xFF171315))
-            .then(if (P.dark) Modifier.border(1.5.dp, Color(0xFFF6D3D9), cardShape) else Modifier)
+            .then(if (P.dark) Modifier.border(1.5.dp, Color(0xFFEFC3CA), cardShape) else Modifier)
             .clickNoRipple(onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         PinkVinyl(56.dp, hole = Color(0xFF171315))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("播放中", color = Color(0xFFEFC3CA), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(if (np.playing) "播放中" else "已暫停 · 點入繼續", color = MmLightPink2, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(np.title, color = Color(0xFFFFF7F8), fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF4A4245))) {
                 if (frac > 0f) Box(Modifier.fillMaxWidth(frac).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFFEFC3CA)))
             }
         }
-        MmIcon(io.molly.music.R.drawable.ic_mm_chevron_right, null, Color(0xFFF6D3D9), 22.dp)
+        MmIcon(io.molly.music.R.drawable.ic_mm_chevron_right, null, Color(0xFFEFC3CA), 22.dp)
     }
 }
 

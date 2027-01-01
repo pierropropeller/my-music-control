@@ -63,6 +63,7 @@ fun sceneIconRes(name: String): Int = when (name) {
 
 fun coverIconRes(name: String): Int = when (name) {
     "headphones" -> R.drawable.ic_mm_cover_headphones
+    "music" -> R.drawable.ic_mm_nav_records
     "moon" -> R.drawable.ic_mm_cover_moon
     "bolt" -> R.drawable.ic_mm_cover_bolt
     "coffee" -> R.drawable.ic_mm_cover_coffee
@@ -76,10 +77,10 @@ fun coverIconRes(name: String): Int = when (name) {
 
 /** Latest mockup pink record: pink grooves, used on the 播放中 card and the dark now-playing page. */
 @Composable
-fun PinkVinyl(size: Dp, hole: Color = Color(0xFF161213)) {
+fun PinkVinyl(size: Dp, hole: Color = MmBlack) {
     Canvas(Modifier.size(size)) {
         val r = this.size.minDimension / 2f
-        drawCircle(Color(0xFFF3C2CB), r)
+        drawCircle(MmLightPink2, r)
         val period = 5.dp.toPx()
         val band = 2.dp.toPx()
         var n = 0
@@ -88,7 +89,7 @@ fun PinkVinyl(size: Dp, hole: Color = Color(0xFF161213)) {
             if (inner >= r) break
             val outer = minOf((n + 1) * period, r)
             val w = outer - inner
-            if (w > 0f) drawCircle(Color(0xFFE3A4B1), inner + w / 2f, style = Stroke(width = w))
+            if (w > 0f) drawCircle(Color(0xFFD9A0AB), inner + w / 2f, style = Stroke(width = w))
             n++
         }
         drawCircle(hole, r * 0.34f)

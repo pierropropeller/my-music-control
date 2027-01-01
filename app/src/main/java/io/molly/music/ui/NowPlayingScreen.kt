@@ -6,14 +6,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -21,9 +24,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.molly.music.Nav
+import io.molly.music.R
 import io.molly.music.capture.NowPlaying
 import io.molly.music.capture.TrackIdentity
 import io.molly.music.data.Store
@@ -32,18 +37,25 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Latest mockup 播放中: vinyl, progress, previous / pause / next, volume knob. */
+/** Latest mockup 播放中: centred vinyl, progress, icon transport controls and a larger volume knob. */
 @Composable
 fun NowPlayingScreen(store: Store, nav: Nav) {
     val ctx = LocalContext.current
+    val np = NowPlaying
     var tick by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) { while (true) { delay(1000); tick++ } }
+    LaunchedEffect(Unit) {
+        while (true) {
+            // A notification is not guaranteed after unlock; the controller is the source of truth.
+            np.refreshFromController()
+            delay(250)
+            tick++
+        }
+    }
     tick
     val v = store.version
-    val np = NowPlaying
     val live = np.active
-    val play = if (live) store.plays.firstOrNull { it.id == np.playId } else null
-    val title = if (live) np.title else ""
+    val play = store.plays.firstOrNull { it.id == np.playId }
+    val title = np.title
     val artist = play?.artist?.ifBlank { np.artist } ?: np.artist
     val genre = store.displayGenre(play?.genre ?: "Unknown")
     val pos = if (live) np.positionNow() else 0L
@@ -83,50 +95,59 @@ fun NowPlayingScreen(store: Store, nav: Nav) {
                 "toggle" -> if (np.playing) c.transportControls.pause() else c.transportControls.play()
             }
         }
+        np.refreshFromController()
     }
 
     Column(Modifier.fillMaxSize().background(P.bg).statusBarsPadding()) {
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 24.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-            Spacer(Modifier.height(28.dp))
             if (!live) {
-                Spacer(Modifier.height(80.dp))
                 Text("現在沒有正在播放的歌", color = P.sub, fontSize = 15.sp, textAlign = TextAlign.Center)
                 return@Column
             }
-            if (P.dark) PinkVinyl(248.dp, hole = Color(0xFF2A2A2C)) else DesignVinyl(248.dp)
+            if (P.dark) PinkVinyl(248.dp, hole = MmBlack2) else DesignVinyl(248.dp)
+            Spacer(Modifier.height(20.dp))
+            Text(
+                title, color = P.ink, fontSize = 26.sp, lineHeight = 32.sp,
+                fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                listOf(artist, genre).filter { it.isNotBlank() }.joinToString(" · "),
+                color = P.sub, fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
             Spacer(Modifier.height(18.dp))
-            Text(title, color = P.ink, fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text(listOf(artist, genre).filter { it.isNotBlank() }.joinToString(" · "), color = P.sub, fontSize = 15.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(16.dp))
-            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(if (P.dark) Color(0xFF3A3A3C) else Color(0xFFEFC3CA))) {
-                if (frac > 0f) Box(Modifier.fillMaxWidth(frac).height(8.dp).clip(RoundedCornerShape(4.dp)).background(if (P.dark) Color(0xFFF6D3D9) else P.ink))
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(if (P.dark) MmDarkGray else MmLightPink2)) {
+                if (frac > 0f) Box(Modifier.fillMaxWidth(frac).height(8.dp).clip(RoundedCornerShape(4.dp)).background(P.ink))
             }
             Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
                 Text(fmtClock((pos / 1000).toInt()), color = P.sub, fontSize = 13.sp, modifier = Modifier.weight(1f))
                 Text(if (dur > 0) fmtClock((dur / 1000).toInt()) else "–", color = P.sub, fontSize = 13.sp)
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                RoundControl(false, "上一首") { transport("prev") } 
+                RoundControl(false, "上一首") { transport("prev") }
                 RoundControl(true, if (np.playing) "暫停" else "播放") { transport("toggle") }
                 RoundControl(false, "下一首") { transport("next") }
             }
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(24.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("音量", color = P.sub, fontSize = 15.sp)
                 VolumeKnob(volPct) { setVol(it) }
                 Text("$volPct%", color = P.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(18.dp))
             val foot = listOfNotNull(
                 np.appLabel.ifBlank { null },
                 sceneName?.let { "場景「$it」" },
                 "聽過 $count 次",
             ).joinToString(" · ")
-            Text(foot, color = P.sub, fontSize = 13.sp, textAlign = TextAlign.Center)
+            Text(foot, color = P.sub, fontSize = 13.sp, lineHeight = 19.sp, textAlign = TextAlign.Center)
         }
     }
 }
@@ -140,32 +161,31 @@ private fun RoundControl(big: Boolean, desc: String, onClick: () -> Unit) {
         Modifier.size(size).clip(CircleShape).background(fill).border(1.5.dp, P.ink, CircleShape).clickNoRipple(onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
+        MmIcon(
             when (desc) {
-                "上一首" -> "⏮"
-                "下一首" -> "⏭"
-                "暫停" -> "❚❚"
-                else -> "▶"
+                "上一首" -> R.drawable.ic_mm_previous
+                "下一首" -> R.drawable.ic_mm_next
+                "暫停" -> R.drawable.ic_mm_pause
+                else -> R.drawable.ic_mm_play
             },
-            color = fg, fontSize = if (big) 22.sp else 18.sp,
+            desc, fg, if (big) 26.dp else 24.dp,
         )
     }
 }
 
 @Composable
 private fun VolumeKnob(pct: Int, onChange: (Int) -> Unit) {
-    val track = if (P.dark) Color(0xFF3A3A3C) else Color(0xFFE7C9CE)
-    val active = if (P.dark) Color(0xFFF6D3D9) else Color(0xFF161213)
-    val face = if (P.dark) Color(0xFF1B1B1D) else Color(0xFFFFF6F7)
+    val track = if (P.dark) MmDarkGray else MmLightPink2
+    val active = P.ink
+    val face = P.card
     Canvas(
-        Modifier.size(84.dp).pointerInput(Unit) {
+        Modifier.size(112.dp).pointerInput(Unit) {
             detectDragGestures { change, _ ->
                 val c = Offset(size.width / 2f, size.height / 2f)
                 val dx = change.position.x - c.x
                 val dy = change.position.y - c.y
                 var deg = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat() + 90f
                 if (deg < 0) deg += 360f
-                // 270 degree sweep starting at lower left
                 val start = 135f
                 var rel = deg - start
                 if (rel < 0) rel += 360f
@@ -173,15 +193,20 @@ private fun VolumeKnob(pct: Int, onChange: (Int) -> Unit) {
             }
         }
     ) {
-        val r = size.minDimension / 2f - 6.dp.toPx()
-        drawArc(track, 135f, 270f, false, style = Stroke(8.dp.toPx(), cap = StrokeCap.Round),
-            topLeft = Offset(center.x - r, center.y - r), size = androidx.compose.ui.geometry.Size(r * 2, r * 2))
-        drawArc(active, 135f, 270f * pct / 100f, false, style = Stroke(8.dp.toPx(), cap = StrokeCap.Round),
-            topLeft = Offset(center.x - r, center.y - r), size = androidx.compose.ui.geometry.Size(r * 2, r * 2))
-        drawCircle(face, r - 8.dp.toPx())
+        val arcWidth = 10.dp.toPx()
+        val r = size.minDimension / 2f - arcWidth / 2f
+        val arcSize = Size(r * 2, r * 2)
+        val topLeft = Offset(center.x - r, center.y - r)
+        // Square ends and no rounded caps, exactly like the mockup volume arc.
+        drawArc(track, 135f, 270f, false, style = Stroke(arcWidth, cap = StrokeCap.Butt), topLeft = topLeft, size = arcSize)
+        drawArc(active, 135f, 270f * pct / 100f, false, style = Stroke(arcWidth, cap = StrokeCap.Butt), topLeft = topLeft, size = arcSize)
+        // The face touches the arc's inner edge: no artificial gap.
+        val faceR = r - arcWidth / 2f
+        drawCircle(face, faceR)
+        drawCircle(active, faceR, style = Stroke(1.5.dp.toPx()))
         val ang = Math.toRadians((135f + 270f * pct / 100f).toDouble())
-        val inner = r * 0.35f
-        val outer = r * 0.72f
+        val inner = faceR * 0.45f
+        val outer = faceR - 8.dp.toPx()
         drawLine(
             active,
             Offset(center.x + inner * cos(ang).toFloat(), center.y + inner * sin(ang).toFloat()),
