@@ -81,12 +81,14 @@ fun Pill(
 }
 
 @Composable
-fun SmallPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun SmallPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false) {
     Box(
-        modifier.height(40.dp).clip(RoundedCornerShape(50)).border(1.dp, P.chipBorder, RoundedCornerShape(50))
+        modifier.height(40.dp).clip(RoundedCornerShape(50))
+            .background(if (selected) P.ink else Color.Transparent)
+            .border(1.dp, if (selected) P.ink else P.chipBorder, RoundedCornerShape(50))
             .clickNoRipple(onClick).padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center
-    ) { Text(text, color = P.ink, fontSize = 15.sp) }
+    ) { Text(text, color = if (selected) P.onInk else P.ink, fontSize = 15.sp) }
 }
 
 @Composable

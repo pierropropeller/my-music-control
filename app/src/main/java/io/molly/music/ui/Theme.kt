@@ -23,6 +23,7 @@ val MmWhite = Color(0xFFFFFFFF)
 val MmLightPink2 = Color(0xFFEFC3CA)
 val MmBlack3 = Color(0xFF0A0A0B)
 val MmLightPink3 = Color(0xFFFBE9EC)
+val MmDarkPink = Color(0xFF4B2E32)
 
 data class Palette(
     val bg: Color,

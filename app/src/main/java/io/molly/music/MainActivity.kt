@@ -90,8 +90,9 @@ fun AppRoot(store: Store) {
     val top = nav.stack.lastOrNull()
     val showNav = top == null || top == Screen.NowPlaying
     Box(Modifier.fillMaxSize().background(P.bg)) {
-        // Reserve 64dp app nav + 24dp above system nav + 32dp clear air above the app nav.
-        Box(Modifier.fillMaxSize().then(if (showNav) Modifier.navigationBarsPadding().padding(bottom = 120.dp) else Modifier)) {
+        // Keep list content clear of the 64dp app nav + its 24dp bottom inset. Extra air for
+        // AddFab belongs to that button, not to every record row and settings page.
+        Box(Modifier.fillMaxSize().then(if (showNav) Modifier.navigationBarsPadding().padding(bottom = 88.dp) else Modifier)) {
             if (top == null) {
                 when (nav.tab) {
                     Tab.RECORDS -> RecordsScreen(store, nav)
