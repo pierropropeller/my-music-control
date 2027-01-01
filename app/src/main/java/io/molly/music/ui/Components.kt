@@ -45,7 +45,7 @@ fun BackButton(onBack: () -> Unit) {
         Modifier.size(52.dp).clip(CircleShape).background(P.backBg).clickNoRipple(onBack),
         contentAlignment = Alignment.Center
     ) {
-        MmIcon(io.molly.music.R.drawable.ic_mm_back, "返回", P.ink, 24.dp)
+        MmIcon(io.molly.music.R.drawable.ic_mm_back, "返回", P.ink, 30.dp)
     }
 }
 
@@ -70,10 +70,11 @@ fun Pill(
     modifier: Modifier = Modifier,
     dashed: Boolean = false,
     hPad: Dp = 18.dp,
+    borderColor: Color = P.chipBorder,
 ) {
     val shape = RoundedCornerShape(50)
     var m = modifier.height(44.dp).clip(shape)
-    m = if (selected) m.background(P.ink) else m.border(1.dp, if (dashed) P.faint else P.chipBorder, shape)
+    m = if (selected) m.background(P.ink) else m.border(1.dp, if (dashed) P.faint else borderColor, shape)
     Box(m.clickNoRipple(onClick).padding(horizontal = hPad), contentAlignment = Alignment.Center) {
         Text(text, color = if (selected) P.onInk else P.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
@@ -310,28 +311,29 @@ enum class Tab(val label: String) { RECORDS("記錄"), PLAYLISTS("歌單"), SCEN
 
 @Composable
 fun BottomNav(current: Tab, onSelect: (Tab) -> Unit) {
-    // Latest mockup: floating rounded bar. Selected tab is a pink (dark) / black (light) pill with icon + label.
+    // Hug the four tabs: no full-width bar and no SpaceAround creating empty side gaps.
     Box(
         Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.fillMaxWidth().height(68.dp).clip(RoundedCornerShape(50))
-                .background(if (P.dark) Color(0xFF1B1B1D) else Color(0xFFFFF6F7))
+            Modifier.wrapContentWidth().height(64.dp).clip(RoundedCornerShape(32.dp))
+                .background(P.navBg)
                 .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
+            horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Tab.entries.forEach { t ->
                 val sel = t == current
                 val pill = if (P.dark) Color(0xFFF6D3D9) else Color(0xFF161213)
                 val onPill = if (P.dark) Color(0xFF161213) else Color(0xFFFFF6F7)
-                val idle = if (P.dark) Color(0xFFB9AEB1) else Color(0xFF6E6468)
+                val idle = if (P.dark) Color(0xFFA39DA0) else Color(0xFF6E6468)
                 Row(
-                    Modifier.height(52.dp).clip(RoundedCornerShape(50))
+                    Modifier.then(if (sel) Modifier.wrapContentWidth() else Modifier.width(56.dp))
+                        .height(48.dp).clip(RoundedCornerShape(24.dp))
                         .background(if (sel) pill else Color.Transparent)
                         .clickNoRipple { onSelect(t) }
-                        .padding(horizontal = if (sel) 18.dp else 14.dp),
+                        .padding(horizontal = if (sel) 20.dp else 0.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
@@ -343,11 +345,11 @@ fun BottomNav(current: Tab, onSelect: (Tab) -> Unit) {
                             Tab.SCENES -> io.molly.music.R.drawable.ic_mm_nav_scenes
                             Tab.SETTINGS -> io.molly.music.R.drawable.ic_mm_nav_settings
                         },
-                        t.label, tint, 24.dp,
+                        t.label, tint, 22.dp,
                     )
                     if (sel) {
-                        Spacer(Modifier.width(6.dp))
-                        Text(t.label, color = tint, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(8.dp))
+                        Text(t.label, color = tint, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
             }

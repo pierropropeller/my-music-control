@@ -210,7 +210,7 @@ class MediaListenerService : NotificationListenerService() {
     private fun lookupGenreAsync(playId: Long, title: String, artist: String, mediaId: String? = null) {
         genreExecutor.execute {
             val result = runCatching { NeteaseGenre.lookup(title, artist, mediaId) }.getOrNull() ?: return@execute
-            MollyApp.instance.store.updatePlayGenre(playId, result.genre, result.source, result.confidence)
+            MollyApp.instance.store.updatePlayGenre(playId, result.genre, result.source, result.confidence, result.genres)
         }
     }
 
