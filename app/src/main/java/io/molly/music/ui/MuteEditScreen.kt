@@ -62,7 +62,8 @@ private fun RestoreRow(minutes: Int, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text("手動調節後還原", color = P.ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
-        Text("$minutes 分鐘 ›", color = P.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text("$minutes 分鐘", color = P.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Chevron()
     }
 }
 
@@ -235,6 +236,8 @@ fun MuteCombinedScreen(store: Store, nav: Nav) {
     tick
     var pickGlobal by remember { mutableStateOf(false) }
     var pickPlace by remember { mutableStateOf<String?>(null) }
+    var renamePlace by remember { mutableStateOf<String?>(null) }
+    var renameText by remember { mutableStateOf("") }
     var add by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(P.bg).statusBarsPadding()) {
         PageHeader("靜音", { nav.pop() })
@@ -258,20 +261,31 @@ fun MuteCombinedScreen(store: Store, nav: Nav) {
                 }
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickNoRipple { pickGlobal = true }, verticalAlignment = Alignment.CenterVertically) {
                     Text("幾分鐘後恢復", color = P.ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                    Text("${store.muteRestoreMin} 分鐘 ›", color = P.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("${store.muteRestoreMin} 分鐘", color = P.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Chevron()
                 }
             }
             Text("指定地點 · 蓋過全局", color = P.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             store.mutePlaces.forEach { place ->
                 MuteCardBox {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(place.name, color = P.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Row(
+                                Modifier.clickNoRipple { renamePlace = place.id; renameText = place.name }.padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(place.name, color = P.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(8.dp))
+                                MmIcon(io.molly.music.R.drawable.ic_mm_edit, "改地點名稱", P.ink, 16.dp)
+                            }
+                            Spacer(Modifier.height(4.dp))
                             Text("Wi‑Fi：" + place.networks().joinToString("、"), color = P.sub, fontSize = 12.sp)
                         }
-                        Text("✕", color = P.ink, fontSize = 16.sp, modifier = Modifier.clickNoRipple {
+                        Box(Modifier.size(40.dp).clickNoRipple {
                             store.mutePlaces.removeAll { it.id == place.id }; refresh()
-                        }.padding(8.dp))
+                        }, contentAlignment = Alignment.Center) {
+                            Text("✕", color = P.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                     ModePills(place.mode) { place.mode = it; refresh() }
                     RestoreRow(place.restoreMin) { pickPlace = place.id }
@@ -292,6 +306,22 @@ fun MuteCombinedScreen(store: Store, nav: Nav) {
         if (place != null) ChoiceDialog("手動調節後還原", restoreChoices.map { "$it 分鐘" }, restoreChoices.indexOf(place.restoreMin).coerceAtLeast(0), { pickPlace = null }) {
             place.restoreMin = restoreChoices[it]; refresh(); pickPlace = null
         }
+    }
+    renamePlace?.let { pid ->
+        val place = store.mutePlaces.firstOrNull { it.id == pid }
+        if (place != null) AlertDialog(
+            onDismissRequest = { renamePlace = null }, containerColor = P.card,
+            title = { Text("地點名稱", color = P.ink) },
+            text = { LabeledField("名稱", renameText, { renameText = it }, "例如公司") },
+            confirmButton = {
+                TextButton(onClick = {
+                    place.name = renameText.trim().ifBlank { place.name }
+                    refresh()
+                    renamePlace = null
+                }) { Text("儲存", color = P.ink) }
+            },
+            dismissButton = { TextButton(onClick = { renamePlace = null }) { Text("取消", color = P.ink) } },
+        )
     }
     if (add) {
         WifiSheet(store, emptyList(), single = false, onDone = { picked ->

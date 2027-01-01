@@ -65,6 +65,7 @@ fun sceneSummary(store: Store, s: Scene): Pair<String, String> {
     } else if (s.wifi.isEmpty() && s.device != null) {
         s.slots.firstOrNull()?.playlistId?.let { id -> store.playlist(id)?.name?.let { parts[parts.size - 1] = "${s.device} → $it" } }
     }
+    if (parts.isEmpty()) parts.add("未設置Wi-Fi及裝置")
     return l2 to parts.joinToString(" · ")
 }
 
@@ -79,46 +80,55 @@ fun ScenesScreen(store: Store, nav: Nav) {
     val drag = rememberDragState()
     val density = androidx.compose.ui.platform.LocalDensity.current
     Box(Modifier.fillMaxSize().background(P.bg).statusBarsPadding()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-            Text("場景", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = P.ink, modifier = Modifier.padding(top = 12.dp, bottom = 12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Pill("啟用中 ${enabled.size}", !showDisabled, { showDisabled = false })
-                Pill("已停用 ${disabled.size}", showDisabled, { showDisabled = true })
-            }
-            Spacer(Modifier.height(14.dp))
-            if (store.scenes.isEmpty()) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.weight(1f)) { EmptySceneSlot { nav.push(Screen.EditScene(null)) } }
-                    Spacer(Modifier.weight(1f))
+        Column(Modifier.fillMaxSize()) {
+            // The page title and tabs stay pinned; only the cards scroll.
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                Text("場景", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = P.ink, modifier = Modifier.padding(top = 12.dp, bottom = 12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Pill("啟用中 ${enabled.size}", !showDisabled, { showDisabled = false }, borderColor = P.ink)
+                    Pill("已停用 ${disabled.size}", showDisabled, { showDisabled = true }, borderColor = P.ink)
                 }
-            } else {
-                shown.chunked(2).forEach { row ->
+                Spacer(Modifier.height(14.dp))
+            }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+                val empty = store.scenes.isEmpty()
+                // Mute is a real final grid cell, but never receives either reorder modifier.
+                val gridSize = when {
+                    showDisabled -> shown.size
+                    empty -> 2 // empty-state slot + fixed mute card
+                    else -> shown.size + 1
+                }
+                (0 until gridSize).chunked(2).forEach { row ->
                     Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        row.forEach { sc ->
-                            Box(
-                                run {
-                                    val idx = shown.indexOfFirst { it.id == sc.id }
+                        row.forEach { slot ->
+                            when {
+                                empty && slot == 0 -> {
+                                    Box(Modifier.weight(1f)) { EmptySceneSlot { nav.push(Screen.EditScene(null)) } }
+                                }
+                                !showDisabled && slot == gridSize - 1 -> {
+                                    Box(Modifier.weight(1f)) { MuteSummaryCard(store, nav) }
+                                }
+                                else -> {
+                                    val sc = shown[slot]
                                     val cellW = with(density) { 170.dp.toPx() }
                                     val cellH = with(density) { 200.dp.toPx() }
-                                    Modifier.weight(1f)
-                                        .reorderSlot(sc.id, idx, drag, cellW, cellH, cols = 2)
-                                        .longPressReorder(sc.id, idx, shown.size, drag, cellW, cellH, cols = 2) { from, to ->
-                                            store.moveScene(shown[from].id, shown[to].id)
-                                        }
+                                    Box(
+                                        Modifier.weight(1f)
+                                            .reorderSlot(sc.id, slot, drag, cellW, cellH, cols = 2)
+                                            .longPressReorder(sc.id, slot, shown.size, drag, cellW, cellH, cols = 2) { from, to ->
+                                                store.moveScene(shown[from].id, shown[to].id)
+                                            }
+                                    ) { SceneCard(store, sc, nav) }
                                 }
-                            ) { SceneCard(store, sc, nav) }
+                            }
                         }
                         if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
+                Spacer(Modifier.height(140.dp))
             }
-            if (!showDisabled) {
-                Spacer(Modifier.height(4.dp))
-                MuteSummaryCard(store, nav)
-            }
-            Spacer(Modifier.height(120.dp))
         }
-        AddFab({ nav.push(Screen.EditScene(null)) }, Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 20.dp))
+        AddFab({ nav.push(Screen.EditScene(null)) }, Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 64.dp))
         SceneProgressBar(store, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
     }
 }
@@ -131,17 +141,20 @@ fun MuteSummaryCard(store: Store, nav: Nav) {
         "ringer" -> "只禁鈴聲"
         else -> "不靜音"
     }
+    val fg = if (P.dark) MmOffWhite else Color.White
+    val sub = if (P.dark) MmLightPink2 else Color(0xFFD0C6C8)
     Column(
-        Modifier.fillMaxWidth(0.48f).aspectRatio(1f).clip(RoundedCornerShape(24.dp)).background(Color(0xFF161617))
+        Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp))
+            .background(if (P.dark) MmDarkPink else MmBlack2)
             .clickNoRipple { nav.push(Screen.MuteAll) }.padding(14.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        MmIcon(io.molly.music.R.drawable.ic_mm_mute, null, Color.White, 26.dp)
+        MmIcon(io.molly.music.R.drawable.ic_mm_mute, null, fg, 26.dp)
         Column {
-            Text("靜音", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text("全局：${label(store.muteAlwaysMode)}", color = Color(0xFFD0C6C8), fontSize = 12.sp)
+            Text("靜音", color = fg, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("全局：${label(store.muteAlwaysMode)}", color = sub, fontSize = 12.sp)
             store.mutePlaces.firstOrNull()?.let {
-                Text("${it.name}：${label(it.mode)}", color = Color(0xFFD0C6C8), fontSize = 12.sp, maxLines = 1)
+                Text("${it.name}：${label(it.mode)}", color = sub, fontSize = 12.sp, maxLines = 1)
             }
         }
     }
@@ -311,19 +324,22 @@ fun SceneCard(store: Store, s: Scene, nav: Nav) {
             SceneCoverFill(covers)
             Box(Modifier.fillMaxSize().background(Color(0x99000000)))
         } else {
-            Box(Modifier.fillMaxSize().background(if (s.enabled) P.ink else Color.Transparent).border(2.dp, P.ink, shape))
+            val cardBg = if (s.enabled) (if (P.dark) MmDarkPink else P.ink) else Color.Transparent
+            Box(Modifier.fillMaxSize().background(cardBg).border(2.dp, P.ink, shape))
         }
-        val fg = if (covers.isNotEmpty() || s.enabled) Color.White else P.ink
-        val sub = fg.copy(alpha = 0.78f)
+        val fg = if (covers.isNotEmpty() || s.enabled) MmOffWhite else P.ink
+        val sub = if (P.dark && covers.isEmpty() && s.enabled) MmLightPink2 else fg.copy(alpha = 0.78f)
+        val playBg = if (P.dark) MmLightPink2 else Color.White.copy(alpha = 0.92f)
+        val playFg = if (P.dark) MmDarkPink else MmBlack2
         Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (covers.isEmpty()) MmIcon(sceneIconRes(s.icon), null, fg, 26.dp)
                 Spacer(Modifier.weight(1f))
                 Box(
-                    Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White.copy(alpha = 0.92f))
+                    Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(playBg)
                         .clickNoRipple { io.molly.music.scene.SceneRunner.execute(io.molly.music.MollyApp.instance, s) },
                     contentAlignment = Alignment.Center,
-                ) { MmIcon(io.molly.music.R.drawable.ic_mm_play, "播放場景", MmBlack2, 18.dp) }
+                ) { MmIcon(io.molly.music.R.drawable.ic_mm_play, "播放場景", playFg, 18.dp) }
             }
             Column {
                 Text(s.name, color = fg, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -344,7 +360,7 @@ fun SceneCoverFill(covers: List<String>) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val pattern = when (bitmaps.size) {
             1 -> listOf(0)
-            2 -> listOf(0, 1, 0, 1)
+            2 -> listOf(0, 1, 1, 0)
             else -> listOf(0, 1, 2, 0)
         }
         if (bitmaps.size == 1) {
