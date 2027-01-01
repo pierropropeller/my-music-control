@@ -1,29 +1,9 @@
 # MollyMusic
 
-Molly 給自己手機做的一本**聽歌日記**，加一個會自己播歌的小管家。黑底粉色，到處都是黑膠唱片。
+Android source for MollyMusic, package `io.molly.music`.
 
-## 它做什麼
+Version in this tree: 0.1.7 (versionCode 8).
 
-- **記下你聽過什麼**：哪首歌、誰唱的、什麼曲風、聽了多久、幾點聽的。跳過太快的歌可以不算，聽多久才算數可以自己調。
-- **日曆會變色**：每天聽了多少首、聽了多久，一個月攤開來是粉紅深淺的熱力圖，哪天聽爆了、哪天沒怎麼聽，一眼就看到。
-- **歌單是小唱片**：夜晚放鬆、深度工作、有氧、起床不必急……每張歌單可以換底色、換圖標、貼上連結，曲風標籤自己管。
-- **場景自己播**：連上家裡的 Wi-Fi 就播「夜晚放鬆」，戴上耳機播「有氧」，進公司自動靜音。什麼時候觸發、沒連耳機時怎麼辦、正在播的時候要不要打斷，都可以自己定。
-- **說人話**：還沒有記錄的時候它會說「播一首歌，這裡就會自動記下來」；沒開權限的時候它會說「還不能記錄」，並告訴你去哪裡開。不嚇人。
+Signing keys are not included. Point `MOLLYMUSIC_SIGNING_DIR` at the folder that holds the fixed keystores, or place them outside the repository. Do not commit keystores or passwords.
 
-## 現在到哪一步了
-
-- UI 設計圖在 [`design/`](design/) 文件夾裡，一共 47 頁。**還不是最終版**，程程還在改（他做十分鐘歇五小時，催也沒用）。
-- 能裝的版本在 Releases 裡，從 0.1.0 到 0.1.4，是 APK 包裹。
-- 源代碼暫時還不在這個 repo 裡，還在郭波那邊的雲本地。等他額度回來，會把整個項目交出來放進來。設計圖先放在這裡，就算代碼躲起來，也能照著圖把 app 做回來。
-
----
-
-<details>
-<summary>給寫代碼的 bot 看的（人可以跳過）</summary>
-
-- Android app，包名與構建方式待源代碼入庫後補上。
-- 設計稿：`design/MollyMusic_Mockup.html`（自包含 HTML）和 `design/MollyMusic_Mockup.pdf`（47 頁），2027-01-01 存入，為中途版，非最終版。
-- Releases 0.1.0–0.1.4 為 APK 附件，tag 均指向 initial commit `29f7305`，repo 內尚無源代碼。
-- 記錄依賴通知使用權讀取正在播放的媒體信息；場景觸發依賴 Wi-Fi 名稱（需定位權限）與藍牙裝置。
-
-</details>
+`local.properties` is machine-specific and is not included. Set `sdk.dir` to the local Android SDK.
