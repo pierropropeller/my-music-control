@@ -44,7 +44,7 @@ class MediaListenerService : NotificationListenerService() {
         override fun run() {
             var anyPlaying = false
             synchronized(active) {
-                val now = SystemClock.elapsedRealtime()
+                val now = System.currentTimeMillis()
                 for (a in active.values) {
                     if (a.playing && a.removedAt == 0L) {
                         a.listenedMs += now - a.lastTick
@@ -135,7 +135,7 @@ class MediaListenerService : NotificationListenerService() {
         var newId: Long? = null
         var lookup: Pair<String, String>? = null
         synchronized(active) {
-            val now = SystemClock.elapsedRealtime()
+            val now = System.currentTimeMillis()
             val cur = active[pkg]
             val unresolved = track.overlay && TrackIdentity.isCredit(track.title)
             if (unresolved) {
@@ -197,7 +197,7 @@ class MediaListenerService : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         synchronized(active) {
             val cur = active[sbn.packageName] ?: return
-            val now = SystemClock.elapsedRealtime()
+            val now = System.currentTimeMillis()
             cur.advance(now)
             MollyApp.instance.store.updatePlayDuration(cur.id, (cur.listenedMs / 1000).toInt())
             // Keep it for a short while: players often remove and repost the media notification

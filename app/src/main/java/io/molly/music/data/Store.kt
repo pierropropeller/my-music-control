@@ -514,7 +514,7 @@ class Store(private val ctx: Context) {
     }
 
     fun noteApp(pkg: String, label: String) {
-        if (apps.none { it.pkg == pkg }) { apps.add(AppEntry(p.app, p.appLabel, true)); changed() }
+        if (apps.none { it.pkg == pkg }) { apps.add(AppEntry(pkg, label, true)); changed() }
     }
 
     // ---------- remove demo content written by 0.1.0 seed() ----------
