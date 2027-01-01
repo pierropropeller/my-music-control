@@ -40,7 +40,7 @@ val LightPalette = Palette(
     pinkSoft = Color(0xFFF8D5DA),
     chipBorder = Color(0xFFD9BFC3),
     field = Color(0xFFFCEDEF),
-    backBg = Color(0xFFF6D3D8),
+    backBg = Color(0xFFF3CDD3),
     navBg = Color(0xFFFDF1F2),
     dark = false,
     danger = Color(0xFFC2455A),
@@ -78,6 +78,17 @@ fun MollyTheme(appearance: String, content: @Composable () -> Unit) {
     val p = if (dark) DarkPalette else LightPalette
     val scheme = if (dark) darkColorScheme(background = p.bg, surface = p.bg, primary = p.ink)
     else lightColorScheme(background = p.bg, surface = p.bg, primary = p.ink)
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (!view.isInEditMode) {
+        androidx.compose.runtime.SideEffect {
+            (view.context as? android.app.Activity)?.let { activity ->
+                androidx.core.view.WindowInsetsControllerCompat(activity.window, view).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
+        }
+    }
     // No dark pressed highlight anywhere: Molly asked to remove the gray pressed block.
     @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
     CompositionLocalProvider(LocalPalette provides p, androidx.compose.material3.LocalRippleConfiguration provides null) {

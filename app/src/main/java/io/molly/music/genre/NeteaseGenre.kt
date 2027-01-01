@@ -1,5 +1,6 @@
 package io.molly.music.genre
 
+import io.molly.music.data.splitGenreTags
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -17,6 +18,7 @@ import java.nio.charset.StandardCharsets
 object NeteaseGenre {
     data class Result(
         val genre: String,
+        val genres: List<String>,
         val songId: Long,
         val matchedTitle: String,
         val matchedArtist: String,
@@ -34,7 +36,8 @@ object NeteaseGenre {
             val tags = songTags(sid) ?: return@let
             if (tags.isNotEmpty()) {
                 return Result(
-                    genre = tags.joinToString(" · "),
+                    genre = tags.first(),
+                    genres = tags,
                     songId = sid,
                     matchedTitle = t,
                     matchedArtist = a,
@@ -51,7 +54,8 @@ object NeteaseGenre {
         val tags = songTags(best.id) ?: return null
         if (tags.isEmpty()) return null
         return Result(
-            genre = tags.joinToString(" · "),
+            genre = tags.first(),
+            genres = tags,
             songId = best.id,
             matchedTitle = best.title,
             matchedArtist = best.artists,
@@ -145,11 +149,11 @@ object NeteaseGenre {
                             ?.optString("title")
                             ?.trim()
                             .orEmpty()
-                        if (title.isNotEmpty()) tags.add(title.replace("-", " · "))
+                        if (title.isNotEmpty()) tags.add(title)
                     }
                 }
             }
-            tags.distinct()
+            tags.flatMap { splitGenreTags(it) }.distinct()
         } catch (_: Exception) {
             null
         }
