@@ -81,6 +81,7 @@ fun EditSceneScreen(store: Store, nav: Nav, id: String?) {
     var sheet by remember { mutableStateOf<String?>(null) } // wifi | device | nobt | playing | leave
     var slotSheet by remember { mutableStateOf<Pair<Int, String>?>(null) } // index to start|end|playlist
     var confirmDelete by remember { mutableStateOf(false) }
+    var showTriggerHelp by remember { mutableStateOf(false) }
     // Volume preview: restore the earlier media volume when this screen goes away.
     val previewCtx = LocalContext.current
     DisposableEffect(Unit) {
@@ -90,6 +91,7 @@ fun EditSceneScreen(store: Store, nav: Nav, id: String?) {
     val overlaps = draft.slots.indices.map { overlapMessage(draft.slots, it) }
     val hasOverlap = overlaps.any { it != null }
     val incomplete = draft.slots.any { !it.allDay && (it.startMin < 0 || it.endMin < 0) }
+    val noDays = draft.slots.any { it.days.isEmpty() }
 
     Column(Modifier.fillMaxSize().background(P.bg).statusBarsPadding().imePadding()) {
         PageHeader(if (isNew) "新增場景" else "編輯場景", { nav.pop() })
@@ -119,7 +121,14 @@ fun EditSceneScreen(store: Store, nav: Nav, id: String?) {
                 }
             }
             Spacer(Modifier.height(16.dp))
-            SectionLabel("什麼時候", Modifier.padding(start = 2.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionLabel("什麼時候", Modifier.padding(start = 2.dp))
+                Spacer(Modifier.width(6.dp))
+                Icon(
+                    Icons.Outlined.HelpOutline, "什麼時候會觸發說明", tint = P.sub,
+                    modifier = Modifier.size(22.dp).clickNoRipple { showTriggerHelp = true },
+                )
+            }
             Spacer(Modifier.height(8.dp))
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).border(1.dp, P.chipBorder, RoundedCornerShape(18.dp))) {
                 TriggerRow("Wi-Fi", "可以不選", when (draft.wifi.size) { 0 -> "選擇"; 1 -> draft.wifi[0]; else -> "已選 ${draft.wifi.size} 個" }) { sheet = "wifi" }
@@ -140,16 +149,17 @@ fun EditSceneScreen(store: Store, nav: Nav, id: String?) {
                     onPickPlaylist = { slotSheet = i to "playlist" })
                 Spacer(Modifier.height(10.dp))
             }
-            val onlyAllDay = draft.slots.size == 1 && draft.slots[0].allDay
-            if (!onlyAllDay) {
-                Box(Modifier.height(44.dp).clip(RoundedCornerShape(50)).border(1.dp, P.chipBorder, RoundedCornerShape(50)).clickNoRipple {
-                    draft.slots.add(Slot(false, -1, -1, mutableSetOf(), null)); refresh()
-                }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-                    Text("＋ 加一個時段", color = P.ink, fontSize = 15.sp)
-                }
-                Spacer(Modifier.height(8.dp))
+            Box(Modifier.height(44.dp).clip(RoundedCornerShape(50)).border(1.dp, P.chipBorder, RoundedCornerShape(50)).clickNoRipple {
+                draft.slots.add(Slot(false, -1, -1, mutableSetOf(), null)); refresh()
+            }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                Text("＋ 加一個時段", color = P.ink, fontSize = 15.sp)
             }
-            Text(if (onlyAllDay) "全時段只需要這一個時段。" else "星期幾按開始那天算：週五 18:00 到翌日 01:30 算週五。", color = P.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 2.dp))
+            Spacer(Modifier.height(8.dp))
+            Text("星期幾按開始那天算：週五 18:00 到翌日 01:30 算週五。", color = P.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 2.dp))
+            if (draft.slots.size > 1 && draft.slots.any { it.allDay }) {
+                Spacer(Modifier.height(6.dp))
+                Text("全時段會蓋過相同星期的其他時段；可以關掉全時段，或刪除其中一個時段。", color = P.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 2.dp))
+            }
             Spacer(Modifier.height(16.dp))
             SectionLabel("聲音怎麼放", Modifier.padding(start = 2.dp))
             Spacer(Modifier.height(8.dp))
@@ -186,19 +196,26 @@ fun EditSceneScreen(store: Store, nav: Nav, id: String?) {
                 Text("每個場景各記各的。靜音生效時不調。", color = P.sub, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
             }
             Spacer(Modifier.height(20.dp))
+            if (hasOverlap || incomplete || noDays) {
+                Text(
+                    when {
+                        hasOverlap -> "時段重疊，改好才能儲存"
+                        incomplete -> "有時段未選時間"
+                        else -> "有時段未選星期"
+                    },
+                    color = P.danger, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
             if (isNew) {
                 BlackButton("儲存", {
                     store.scenes.add(draft); store.touch(); nav.pop()
-                }, enabled = !hasOverlap && !incomplete && draft.name.isNotBlank())
+                }, enabled = !hasOverlap && !incomplete && !noDays && draft.name.isNotBlank())
             } else {
-                if (hasOverlap || incomplete) {
-                    Text(if (hasOverlap) "時段重疊，改好才能儲存" else "有時段未選時間", color = P.danger, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
-                }
                 BlackButton("儲存", {
                     val idx = store.scenes.indexOfFirst { it.id == existing!!.id }
                     if (idx >= 0) store.scenes[idx] = draft
                     store.touch(); nav.pop()
-                }, enabled = !hasOverlap && !incomplete)
+                }, enabled = !hasOverlap && !incomplete && !noDays)
                 Spacer(Modifier.height(12.dp))
                 OutlineButton("刪除場景", { confirmDelete = true }, color = P.danger)
             }
@@ -233,6 +250,29 @@ fun EditSceneScreen(store: Store, nav: Nav, id: String?) {
             "start" -> TimeSheet("開始時間", null, sl.startMin, { sl.startMin = it; if (sl.endMin < 0) sl.endMin = (it + 120) % 1440; refresh(); slotSheet = null }, { slotSheet = null })
             "end" -> TimeSheet("結束時間", sl.startMin, sl.endMin, { sl.endMin = it; refresh(); slotSheet = null }, { slotSheet = null })
         }
+    }
+    if (showTriggerHelp) {
+        AlertDialog(
+            onDismissRequest = { showTriggerHelp = false }, containerColor = P.card,
+            title = { Text("什麼時候會觸發", color = P.ink, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    listOf(
+                        "條件" to "Wi‑Fi 和裝置都可以不選，但至少填一個。同一欄多選時，任何一個連上就算。",
+                        "時段" to "在時段內一連上就做一次。跨過午夜的時段按開始那天算星期幾。",
+                        "裝置" to "選了裝置但沒連上，會先試著連，再打開歌單。如果範圍內有多個裝置未連接，通常會以最後連接的裝置播放，歌單只會開一次。",
+                        "同時符合" to "後觸發的場景蓋過前面的。",
+                        "靜音" to "靜音生效時不播、不調音量。",
+                    ).forEach { (heading, body) ->
+                        Text(heading, color = P.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(4.dp))
+                        Text(body, color = P.sub, fontSize = 14.sp, lineHeight = 22.sp)
+                        Spacer(Modifier.height(14.dp))
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showTriggerHelp = false }) { Text("知道", color = P.ink) } },
+        )
     }
     if (confirmDelete) {
         AlertDialog(onDismissRequest = { confirmDelete = false }, containerColor = P.card,
@@ -270,6 +310,10 @@ fun SlotCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("全時段", color = P.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (sl.allDay && canRemove) {
+                Icon(Icons.Outlined.Close, "刪除時段", tint = P.sub, modifier = Modifier.size(24.dp).clickNoRipple { onRemove() })
+                Spacer(Modifier.width(12.dp))
+            }
             MollySwitch(sl.allDay) { sl.allDay = it; onChange() }
         }
         if (!sl.allDay) {

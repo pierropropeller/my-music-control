@@ -55,22 +55,18 @@ fun SettingsScreen(store: Store, nav: Nav) {
             androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED
         else true
     }
-    val usesNotify = store.scenes.any { s ->
-        if (!s.enabled) return@any false
-        val pls = s.slots.mapNotNull { store.playlist(it.playlistId) }
-        if (pls.isEmpty()) return@any false
-        // Same rules as NotificationsScreen preview / SceneMonitorService.trigger().
-        store.notifPrompt || pls.any { it.link.isBlank() } ||
-            (s.deviceNames().isNotEmpty() && s.noBt == "notify")
-    }
+    val v = store.version
+    v
+    // These two UI entries exist only when an enabled scene explicitly chooses 「只通知我」.
+    val usesNotify = store.scenes.any { it.enabled && it.noBt == "notify" }
     Column(Modifier.fillMaxSize().background(P.bg).statusBarsPadding().verticalScroll(rememberScrollState())) {
         Text("設定", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = P.ink, modifier = Modifier.padding(start = 22.dp, top = 22.dp, bottom = 14.dp))
-        if (!notifAccess || !notifPost || !locOk || !nearbyOk) {
+        if (!notifAccess || (usesNotify && !notifPost) || !locOk || !nearbyOk) {
             Column(Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).border(1.2.dp, P.ink, RoundedCornerShape(18.dp)).padding(horizontal = 16.dp)) {
                 if (!notifAccess) PermRow("通知使用權", "未開啟，記不到播放紀錄") {
                     ctx.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                 }
-                if (!notifPost) PermRow("發送通知", "未開啟，收不到播放提示") {
+                if (usesNotify && !notifPost) PermRow("發送通知", "未開啟，收不到播放提示") {
                     if (android.os.Build.VERSION.SDK_INT >= 33) nav.requestNotifPermission()
                     else ctx.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName))
                 }
@@ -255,7 +251,7 @@ fun AppearanceScreen(store: Store, nav: Nav) {
             listOf("system" to "跟隨系統", "light" to "淺色", "dark" to "深色").forEach { (k, label) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(label, color = P.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    SmallPill(if (store.appearance == k) "已選" else "選擇", { store.appearance = k; store.touch() })
+                    SmallPill(if (store.appearance == k) "已選" else "選擇", { store.appearance = k; store.touch() }, selected = store.appearance == k)
                 }
                 HairLine()
             }
