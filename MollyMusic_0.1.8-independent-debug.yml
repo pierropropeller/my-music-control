@@ -1,0 +1,54 @@
+name: Publish MollyMusic 0.1.8 independent debug
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/mollymusic-0.1.8-independent-debug.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android 36 build tools
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Build independent debug APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Verify independent package and prepare package
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk MollyMusic_0.1.8-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging MollyMusic_0.1.8-debug.apk | head -n 3
+          sha256sum MollyMusic_0.1.8-debug.apk
+
+      - name: Update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.8
+          target_commitish: ${{ github.sha }}
+          name: MollyMusic 0.1.8
+          body: |
+            Records page and genre-group editor fixes.
+
+            The debug APK now uses application ID io.molly.music.debug and appears as MollyMusic Debug. It installs alongside your existing MollyMusic and keeps separate local data; do not uninstall the existing app.
+          draft: false
+          prerelease: false
+          overwrite_files: true
+          files: MollyMusic_0.1.8-debug.apk
