@@ -31,6 +31,8 @@ data class Play(
     val genreConfidence: Int = 0,
     /** Local path to notification / media-session artwork. Null when none was saved. */
     val artPath: String? = null,
+    /** Every raw genre returned by the provider; older saves only have the joined [genre] string. */
+    val genres: List<String> = emptyList(),
 )
 
 data class Playlist(
@@ -100,6 +102,15 @@ class AppEntry(val pkg: String, label: String, included: Boolean) {
 class GenreGroup(name: String, members: List<String> = emptyList()) {
     var name by mutableStateOf(name)
     var members by mutableStateOf(members.toList())
+}
+
+/** Split provider tag lists and legacy joined strings without breaking names such as Hip-Hop. */
+fun splitGenreTags(raw: String): List<String> {
+    val normalized = raw.trim().replace(Regex("(?<=[\\u4e00-\\u9fff])-|-(?=[\\u4e00-\\u9fff])"), " · ")
+    return normalized.split(Regex("\\s*[·•]\\s*"))
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
 }
 
 const val WIRED_HEADPHONES = "有線耳機"
@@ -221,7 +232,7 @@ class Store(private val ctx: Context) {
         o.put("apps", JSONArray().also { a -> apps.forEach { a.put(JSONObject().put("pkg", it.pkg).put("label", it.label).put("included", it.included)) } })
         o.put("plays", JSONArray().also { a -> plays.forEach { p ->
             a.put(JSONObject().put("id", p.id).put("title", p.title).put("artist", p.artist).put("album", p.album)
-                .put("genre", p.genre).put("app", p.app).put("appLabel", p.appLabel).put("startMs", p.startMs)
+                .put("genre", p.genre).put("genres", JSONArray(rawGenres(p))).put("app", p.app).put("appLabel", p.appLabel).put("startMs", p.startMs)
                 .put("listenedSec", p.listenedSec).put("sample", p.sample)
                 .put("genreSource", p.genreSource).put("genreConfidence", p.genreConfidence)
                 .put("artPath", p.artPath ?: JSONObject.NULL)) } })
@@ -288,11 +299,16 @@ class Store(private val ctx: Context) {
         plays.clear(); o.optJSONArray("plays")?.let { a -> for (i in 0 until a.length()) { val x = a.getJSONObject(i)
             val rawGenre = x.optString("genre")
             if (rawGenre.isBlank()) pendingSave = true
+            val savedGenres = mutableListOf<String>()
+            x.optJSONArray("genres")?.let { tags ->
+                for (j in 0 until tags.length()) savedGenres.addAll(splitGenreTags(tags.optString(j)))
+            }
+            val parsedGenres = (if (savedGenres.isEmpty()) splitGenreTags(rawGenre) else savedGenres).distinct()
             plays.add(Play(x.getLong("id"), x.getString("title"), x.optString("artist"), x.optString("album"),
                 rawGenre.ifBlank { "Unknown" },
                 x.optString("app"), x.optString("appLabel"), x.getLong("startMs"), x.optInt("listenedSec"), x.optBoolean("sample"),
                 x.optString("genreSource"), x.optInt("genreConfidence"),
-                if (x.isNull("artPath")) null else x.optString("artPath").ifBlank { null })) } }
+                if (x.isNull("artPath")) null else x.optString("artPath").ifBlank { null }, parsedGenres)) } }
         playlists.clear(); o.optJSONArray("playlists")?.let { a -> for (i in 0 until a.length()) { val x = a.getJSONObject(i)
             val gs = mutableListOf<String>(); x.optJSONArray("genres")?.let { g -> for (j in 0 until g.length()) gs.add(g.getString(j)) }
             playlists.add(Playlist(x.getString("id"), x.getString("name"), x.optString("link"), gs, x.optInt("color", 0), x.optString("icon", "headphones"),
@@ -350,12 +366,17 @@ class Store(private val ctx: Context) {
     // ---------- 0.1.7 helpers ----------
     fun songKey(title: String, artist: String) = title.trim().lowercase() + "\u0001" + artist.trim().lowercase()
 
+    fun rawGenres(p: Play): List<String> =
+        p.genres.ifEmpty { splitGenreTags(p.genre) }.ifEmpty { listOf("Unknown") }
+
     /** Big label shown on the records page for a raw genre. */
     fun displayGenre(raw: String): String {
         val g = raw.ifBlank { "Unknown" }
         genreGroups.firstOrNull { grp -> grp.members.any { it.equals(g, true) } }?.let { return it.name }
         return g
     }
+
+    fun displayGenres(p: Play): List<String> = rawGenres(p).map { displayGenre(it) }.distinct()
 
     fun deletePlay(id: Long) { if (plays.removeAll { it.id == id }) changed() }
 
@@ -390,13 +411,13 @@ class Store(private val ctx: Context) {
         val i = plays.indexOfFirst { it.id == id }
         if (i < 0 || genre.isBlank()) return
         val p = plays[i]
-        plays[i] = p.copy(genre = genre, genreSource = "manual", genreConfidence = 100)
+        plays[i] = p.copy(genre = genre, genres = listOf(genre), genreSource = "manual", genreConfidence = 100)
         if (wholeSong) {
             val key = songKey(p.title, p.artist)
             songGenres[key] = genre
             for (j in plays.indices) {
                 val q = plays[j]
-                if (songKey(q.title, q.artist) == key) plays[j] = q.copy(genre = genre, genreSource = "manual", genreConfidence = 100)
+                if (songKey(q.title, q.artist) == key) plays[j] = q.copy(genre = genre, genres = listOf(genre), genreSource = "manual", genreConfidence = 100)
             }
         }
         if (genre !in genres) genres.add(genre)
@@ -454,7 +475,7 @@ class Store(private val ctx: Context) {
     @Synchronized
     fun recordPlay(p: Play) {
         val manual = songGenres[songKey(p.title, p.artist)]
-        plays.add(if (manual != null) p.copy(genre = manual, genreSource = "manual", genreConfidence = 100) else p)
+        plays.add(if (manual != null) p.copy(genre = manual, genres = listOf(manual), genreSource = "manual", genreConfidence = 100) else p)
         if (apps.none { it.pkg == p.app }) apps.add(AppEntry(p.app, p.appLabel, true))
         changed()
     }
@@ -472,10 +493,10 @@ class Store(private val ctx: Context) {
     }
 
     @Synchronized
-    fun updatePlayGenre(id: Long, genre: String, source: String = "", confidence: Int = 0) {
+    fun updatePlayGenre(id: Long, genre: String, source: String = "", confidence: Int = 0, genres: List<String> = splitGenreTags(genre)) {
         val i = plays.indexOfFirst { it.id == id }
         if (i >= 0 && genre.isNotBlank() && plays[i].genreSource != "manual") {
-            plays[i] = plays[i].copy(genre = genre, genreSource = source, genreConfidence = confidence)
+            plays[i] = plays[i].copy(genre = genre, genres = genres, genreSource = source, genreConfidence = confidence)
             changed()
         }
     }
@@ -567,6 +588,7 @@ class Store(private val ctx: Context) {
                         artist = prev.artist.ifBlank { p.artist },
                         listenedSec = prev.listenedSec + p.listenedSec,
                         genre = genreFrom.genre.ifBlank { "Unknown" },
+                        genres = rawGenres(genreFrom),
                         genreSource = genreFrom.genreSource,
                         genreConfidence = genreFrom.genreConfidence,
                     )
