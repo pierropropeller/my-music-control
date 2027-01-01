@@ -200,15 +200,23 @@ fun RecordsScreen(store: Store, nav: Nav) {
             }
         }
         Spacer(Modifier.height(12.dp))
-        // genre chips
-        val byGenre = dayPlays.groupBy { store.displayGenre(it.genre) }.entries.sortedByDescending { it.value.size }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("全部 ${dayPlays.size}", genre == null, { genre = null }, hPad = 16.dp)
-            byGenre.forEach { (g, list) -> Pill("$g ${list.size}", genre == g, { genre = if (genre == g) null else g }, hPad = 16.dp) }
+        // Genre chips use the mockup's strong foreground outline. The edit button stays
+        // pinned at the end instead of disappearing off the end of the horizontal list.
+        val byGenre = dayPlays.flatMap { p -> store.displayGenres(p).map { g -> g to p } }
+            .groupBy(keySelector = { it.first }, valueTransform = { it.second })
+            .entries.sortedByDescending { it.value.size }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill("全部 ${dayPlays.size}", genre == null, { genre = null }, hPad = 16.dp, borderColor = P.ink)
+                byGenre.forEach { (g, list) ->
+                    Pill("$g ${list.size}", genre == g, { genre = if (genre == g) null else g }, hPad = 16.dp, borderColor = P.ink)
+                }
+            }
+            Spacer(Modifier.width(8.dp))
             Box(
-                Modifier.size(44.dp).clip(CircleShape).border(1.dp, P.chipBorder, CircleShape).clickNoRipple { nav.push(Screen.GenreGroups) },
+                Modifier.size(44.dp).clip(CircleShape).border(1.5.dp, P.ink, CircleShape).clickNoRipple { nav.push(Screen.GenreGroups) },
                 contentAlignment = Alignment.Center,
-            ) { MmIcon(R.drawable.ic_mm_edit, "改標籤", P.ink, 20.dp) }
+            ) { MmIcon(R.drawable.ic_mm_edit, "改標籤", P.ink, 22.dp) }
         }
         // 18:01 page 37: 「播放中」 card, only while another app is really playing.
         val np = io.molly.music.capture.NowPlaying
@@ -216,7 +224,7 @@ fun RecordsScreen(store: Store, nav: Nav) {
             Spacer(Modifier.height(12.dp))
             NowPlayingCard { nav.push(Screen.NowPlaying) }
         }
-        val shown = if (genre == null) dayPlays else dayPlays.filter { store.displayGenre(it.genre) == genre }
+        val shown = if (genre == null) dayPlays else dayPlays.filter { genre in store.displayGenres(it) }
         if (shown.isEmpty()) {
             Box(Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) {
                 Text("這天沒有記錄", color = P.sub, fontSize = 15.sp)
@@ -287,7 +295,7 @@ fun PlayRow(store: Store, p: Play, onTap: () -> Unit = {}, onLong: () -> Unit = 
         }
     }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).combinedClickableSafe(onTap, onLong).padding(vertical = 6.dp),
+        Modifier.fillMaxWidth().heightIn(min = 68.dp).combinedClickableSafe(onTap, onLong).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -295,38 +303,40 @@ fun PlayRow(store: Store, p: Play, onTap: () -> Unit = {}, onLong: () -> Unit = 
             Box {
                 androidx.compose.foundation.Image(
                     art, null,
-                    Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)),
+                    Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)),
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 )
                 if (store.showPlayApp) {
-                    Box(Modifier.align(Alignment.BottomStart).padding(2.dp)) { AppBadge(p.appLabel, p.app) }
+                    Box(Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 4.dp)) { AppBadge(p.appLabel, p.app) }
                 }
             }
         }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (art == null && store.showPlayApp) { AppBadge(p.appLabel, p.app); Spacer(Modifier.width(6.dp)) }
-                Text(p.title, color = P.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 22.5.sp)
+                Text(
+                    p.title, color = P.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 22.5.sp,
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
             }
-            if (store.showArtist) {
-                val line = listOf(p.artist, p.album).filter { it.isNotBlank() }.joinToString(" · ")
-                if (line.isNotBlank()) Text(line, color = P.sub, fontSize = 13.sp, lineHeight = 19.5.sp)
+            val details = buildList {
+                if (store.showArtist && p.artist.isNotBlank()) add(p.artist)
+                if (store.showGenre) addAll(store.displayGenres(p))
             }
-            val g = store.displayGenre(p.genre)
-            val third = when {
-                store.showGenre && store.showDuration -> "$g · 聽了 ${fmtClock(p.listenedSec)}"
-                store.showGenre -> g
-                store.showDuration -> "聽了 ${fmtClock(p.listenedSec)}"
-                else -> ""
+            if (details.isNotEmpty()) {
+                Text(
+                    details.joinToString(" · "), color = P.sub, fontSize = 13.sp, lineHeight = 19.5.sp,
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
             }
-            if (third.isNotEmpty() || store.isSkipped(p)) {
-                Row {
-                    if (third.isNotEmpty()) Text(third, color = P.sub, fontSize = 12.sp, lineHeight = 18.sp)
-                    if (store.isSkipped(p)) Text(if (third.isNotEmpty()) "  · 已跳過" else "已跳過", color = P.danger, fontSize = 12.sp, lineHeight = 18.sp)
-                }
+            if (store.isSkipped(p)) Text("已跳過", color = P.danger, fontSize = 12.sp, lineHeight = 18.sp)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(clock, color = P.ink, fontSize = 13.sp, lineHeight = 19.5.sp, maxLines = 1)
+            if (store.showDuration) {
+                Text("聽了 ${fmtClock(p.listenedSec)}", color = P.sub, fontSize = 12.sp, lineHeight = 18.sp, maxLines = 1)
             }
         }
-        Text(clock, color = P.sub, fontSize = 12.sp, lineHeight = 18.sp)
     }
 }
 
