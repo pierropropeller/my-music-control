@@ -2,6 +2,7 @@ package io.molly.music.scene
 
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.molly.music.MollyApp
@@ -11,6 +12,7 @@ import java.time.LocalDateTime
 /** Progress shown after the scene list 執行 button. */
 object SceneRunState {
     var sceneId by mutableStateOf<String?>(null)
+    var runToken by mutableIntStateOf(0)
     var phase by mutableStateOf("") // connecting | failed | opened | opening
     var device by mutableStateOf("")
     var playlist by mutableStateOf("")
@@ -43,6 +45,7 @@ object SceneRunner {
         val names = devicesOf(s)
         val already = anyConnected(ctx, s)
         SceneRunState.sceneId = s.id
+        SceneRunState.runToken++
         SceneRunState.playlist = pl?.name ?: ""
         if (names.isEmpty() || already != null) {
             SceneRunState.device = already ?: ""

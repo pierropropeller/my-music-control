@@ -13,7 +13,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeProgressive
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 import io.molly.music.data.Store
 import io.molly.music.scene.SceneMonitorService
 import io.molly.music.ui.*
@@ -89,10 +95,14 @@ fun AppRoot(store: Store) {
     BackHandler(enabled = nav.stack.isNotEmpty()) { nav.pop() }
     val top = nav.stack.lastOrNull()
     val showNav = top == null || top == Screen.NowPlaying
+    val hazeState = remember { HazeState() }
     Box(Modifier.fillMaxSize().background(P.bg)) {
-        // Keep list content clear of the 64dp app nav + its 24dp bottom inset. Extra air for
-        // AddFab belongs to that button, not to every record row and settings page.
-        Box(Modifier.fillMaxSize().then(if (showNav) Modifier.navigationBarsPadding().padding(bottom = 88.dp) else Modifier)) {
+        // Root lists draw to the physical bottom; their own end padding keeps the last row reachable.
+        // Now Playing keeps its old centred region so its controls do not move behind the nav.
+        Box(
+            Modifier.fillMaxSize().hazeSource(hazeState)
+                .then(if (top == Screen.NowPlaying) Modifier.navigationBarsPadding().padding(bottom = 88.dp) else Modifier)
+        ) {
             if (top == null) {
                 when (nav.tab) {
                     Tab.RECORDS -> RecordsScreen(store, nav)
@@ -119,6 +129,19 @@ fun AppRoot(store: Store) {
             }
         }
         if (showNav) {
+            // A real progressive backdrop blur, strongest at the bottom, plus a soft colour fade.
+            // It starts above the floating nav instead of cutting every list off above it.
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(168.dp)
+                    .hazeEffect(hazeState) {
+                        progressive = HazeProgressive.verticalGradient(startIntensity = 0f, endIntensity = 1f)
+                    }
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, P.bg.copy(alpha = 0.18f), P.bg.copy(alpha = 0.94f))
+                        )
+                    )
+            )
             Box(Modifier.align(Alignment.BottomCenter)) {
                 BottomNav(if (top == Screen.NowPlaying) Tab.RECORDS else nav.tab) { t ->
                     nav.popToRoot()

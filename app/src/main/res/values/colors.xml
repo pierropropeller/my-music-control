@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="pink_bg">#FBE9EC</color>
-    <color name="ic_launcher_background">#FBE9EC</color>
+    <color name="pink_bg">#FAEAEC</color>
+    <color name="ic_launcher_background">#FAEAEC</color>
 </resources>

@@ -15,14 +15,14 @@ import androidx.compose.ui.graphics.Color
 val MmBlack = Color(0xFF171315)
 val MmDarkGray = Color(0xFF6B5A5F)
 val MmOffWhite = Color(0xFFFFF7F8)
-val MmLightPink = Color(0xFFF7D4DA)
+val MmLightPink = Color(0xFFE5B8BC)
 val MmGray = Color(0xFFA39DA0)
 val MmBlack2 = Color(0xFF161617)
 val MmRed = Color(0xFF9B1B3A)
 val MmWhite = Color(0xFFFFFFFF)
 val MmLightPink2 = Color(0xFFEFC3CA)
 val MmBlack3 = Color(0xFF0A0A0B)
-val MmLightPink3 = Color(0xFFFBE9EC)
+val MmLightPink3 = Color(0xFFFAEAEC)
 val MmDarkPink = Color(0xFF4B2E32)
 
 data class Palette(
