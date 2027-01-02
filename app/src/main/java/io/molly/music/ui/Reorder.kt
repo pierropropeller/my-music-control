@@ -126,6 +126,10 @@ fun Modifier.reorderSlot(
         slotDelta(index, state.releaseFrom, cellW, cellH, cols) + IntOffset(state.releaseDx, state.releaseDy)
     } else IntOffset.Zero
     val anim = remember(id) { Animatable(IntOffset.Zero, IntOffset.VectorConverter) }
+    var snappedReleaseToken by remember(id) { mutableIntStateOf(-1) }
+    // LaunchedEffect starts after the first frame. Supply the lift position synchronously for
+    // that frame too, otherwise the item appears at its new slot for one frame before snapping back.
+    val awaitingReleaseSnap = releasing && snappedReleaseToken != releaseToken
     LaunchedEffect(id, active, releasing, releaseToken, if (active) IntOffset.Zero else target) {
         when {
             active -> anim.snapTo(IntOffset.Zero)
@@ -133,6 +137,7 @@ fun Modifier.reorderSlot(
                 // Layout has committed the new index. Convert the old absolute finger position
                 // into an offset from this new slot, then animate only the remaining distance.
                 anim.snapTo(releaseStart)
+                snappedReleaseToken = releaseToken
                 anim.animateTo(IntOffset.Zero, spring(stiffness = 700f, dampingRatio = 0.85f))
                 if (state.releaseId == id && state.releaseToken == releaseToken) state.releaseId = null
             }
@@ -141,7 +146,13 @@ fun Modifier.reorderSlot(
     }
     return this
         .zIndex(if (active || releasing) 4f else 0f)
-        .offset { if (active) target else anim.value }
+        .offset {
+            when {
+                active -> target
+                awaitingReleaseSnap -> releaseStart
+                else -> anim.value
+            }
+        }
 }
 
 private fun slotDelta(from: Int, to: Int, cellW: Float, cellH: Float, cols: Int): IntOffset {

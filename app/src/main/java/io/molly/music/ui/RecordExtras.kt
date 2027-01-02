@@ -54,7 +54,12 @@ fun ConfirmDeleteDialog(title: String, body: String, confirm: String, onDismiss:
 @Composable
 fun GenrePickSheet(store: Store, p: Play, onDismiss: () -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var picked by remember { mutableStateOf(p.genre) }
+    val picked = remember {
+        mutableStateListOf<String>().also { selected ->
+            selected.addAll(store.rawGenres(p).flatMap { io.molly.music.data.splitGenreTags(it) }
+                .filter { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) }.distinct())
+        }
+    }
     var whole by remember { mutableStateOf(true) }
     var adding by remember { mutableStateOf(false) }
     var custom by remember { mutableStateOf("") }
@@ -63,9 +68,11 @@ fun GenrePickSheet(store: Store, p: Play, onDismiss: () -> Unit) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState())) {
             Text(p.title, color = P.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
-            Text("${p.artist} · 曲風：${p.genre.ifBlank { "unknown" }}，手動加一個", color = P.sub, fontSize = 14.sp)
+            Text("${p.artist} · 曲風：${p.genre.ifBlank { "unknown" }}，可選多個", color = P.sub, fontSize = 14.sp)
             Spacer(Modifier.height(14.dp))
-            Flowish(options, picked) { picked = it }
+            Flowish(options, picked) { g ->
+                if (g in picked) picked.remove(g) else picked.add(g)
+            }
             Spacer(Modifier.height(8.dp))
             Box(
                 Modifier.height(44.dp).clip(RoundedCornerShape(50)).border(1.dp, P.chipBorder, RoundedCornerShape(50))
@@ -76,13 +83,13 @@ fun GenrePickSheet(store: Store, p: Play, onDismiss: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickNoRipple { whole = !whole }) {
                 CheckBox(whole)
                 Spacer(Modifier.width(8.dp))
-                Text("同一首歌以後都用這個標籤。", color = P.sub, fontSize = 13.sp)
+                Text("同一首歌以後都用這些標籤。", color = P.sub, fontSize = 13.sp)
             }
             Spacer(Modifier.height(16.dp))
             BlackButton("儲存", {
-                if (picked.isNotBlank()) store.setManualGenre(p.id, picked, whole)
+                store.setManualGenres(p.id, picked.toList(), whole)
                 onDismiss()
-            })
+            }, enabled = picked.isNotEmpty())
         }
     }
     if (adding) {
@@ -96,7 +103,7 @@ fun GenrePickSheet(store: Store, p: Play, onDismiss: () -> Unit) {
                     val t = custom.trim()
                     if (t.isNotEmpty()) {
                         if (t !in store.genres) { store.genres.add(t); store.touch() }
-                        picked = t
+                        if (t !in picked) picked.add(t)
                     }
                     adding = false
                 }) { Text("加入", color = P.ink) }
@@ -108,10 +115,13 @@ fun GenrePickSheet(store: Store, p: Play, onDismiss: () -> Unit) {
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun Flowish(options: List<String>, picked: String, onPick: (String) -> Unit) {
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Flowish(options: List<String>, picked: List<String>, onToggle: (String) -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         options.forEach { g ->
-            Pill(g, picked == g, { onPick(g) }, hPad = 16.dp)
+            Pill(g, g in picked, { onToggle(g) }, hPad = 16.dp)
         }
     }
 }

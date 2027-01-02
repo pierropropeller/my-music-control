@@ -409,21 +409,38 @@ class Store(private val ctx: Context) {
         return before - plays.size
     }
 
-    /** Manual genre. [wholeSong] also remembers it for later plays of the same song. */
-    fun setManualGenre(id: Long, genre: String, wholeSong: Boolean) {
+    /** Manual genres. [wholeSong] also remembers the whole selection for later plays of the song. */
+    fun setManualGenres(id: Long, selectedGenres: List<String>, wholeSong: Boolean) {
+        val tags = selectedGenres.flatMap { splitGenreTags(it) }
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
         val i = plays.indexOfFirst { it.id == id }
-        if (i < 0 || genre.isBlank()) return
+        if (i < 0 || tags.isEmpty()) return
+        val joined = tags.joinToString(" · ")
         val p = plays[i]
-        plays[i] = p.copy(genre = genre, genres = listOf(genre), genreSource = "manual", genreConfidence = 100)
+        plays[i] = p.copy(
+            genre = joined,
+            genres = tags,
+            genreSource = "manual",
+            genreConfidence = 100
+        )
         if (wholeSong) {
             val key = songKey(p.title, p.artist)
-            songGenres[key] = genre
+            songGenres[key] = joined
             for (j in plays.indices) {
                 val q = plays[j]
-                if (songKey(q.title, q.artist) == key) plays[j] = q.copy(genre = genre, genres = listOf(genre), genreSource = "manual", genreConfidence = 100)
+                if (songKey(q.title, q.artist) == key) {
+                    plays[j] = q.copy(
+                        genre = joined,
+                        genres = tags,
+                        genreSource = "manual",
+                        genreConfidence = 100
+                    )
+                }
             }
         }
-        if (genre !in genres) genres.add(genre)
+        tags.forEach { if (it !in genres) genres.add(it) }
         changed()
     }
 
@@ -455,7 +472,7 @@ class Store(private val ctx: Context) {
     /** Any mute rule is switched on: the all-day card or at least one place. */
     fun muteWatching(): Boolean = muteEnabled || mutePlaces.any { it.enabled }
 
-    fun appIncluded(pkg: String) = apps.firstOrNull { it.pkg == pkg }?.included ?: true
+    fun appIncluded(pkg: String): Boolean = apps.firstOrNull { it.pkg == pkg }?.included ?: true
 
     fun visiblePlays(): List<Play> = plays.filter { appIncluded(it.app) && (showSkipped || it.listenedSec >= skipSec) }
 
@@ -478,7 +495,15 @@ class Store(private val ctx: Context) {
     @Synchronized
     fun recordPlay(p: Play) {
         val manual = songGenres[songKey(p.title, p.artist)]
-        plays.add(if (manual != null) p.copy(genre = manual, genres = listOf(manual), genreSource = "manual", genreConfidence = 100) else p)
+        plays.add(if (manual != null) {
+            val tags = splitGenreTags(manual)
+            p.copy(
+                genre = tags.joinToString(" · "),
+                genres = tags,
+                genreSource = "manual",
+                genreConfidence = 100
+            )
+        } else p)
         if (apps.none { it.pkg == p.app }) apps.add(AppEntry(p.app, p.appLabel, true))
         changed()
     }

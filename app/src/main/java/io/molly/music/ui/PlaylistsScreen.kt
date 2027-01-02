@@ -183,8 +183,37 @@ fun PlaylistsScreen(store: Store, nav: Nav) {
     }
 }
 
-/** Try to read a cover image from a playlist link (og:image). Returns a cached file path or null. */
-suspend fun fetchCover(ctx: android.content.Context, link: String): String? = withContext(Dispatchers.IO) {
+private data class FetchedPlaylistMetadata(val coverPath: String, val title: String?)
+
+private fun htmlAttribute(tag: String, name: String): String? =
+    Regex("\\b${Regex.escape(name)}\\s*=\\s*([\"'])(.*?)\\1", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+        .find(tag)?.groupValues?.get(2)
+
+private fun htmlMetaContent(html: String, key: String): String? {
+    return Regex("<meta\\b[^>]*>", RegexOption.IGNORE_CASE).findAll(html).firstNotNullOfOrNull { match ->
+        val tag = match.value
+        val metaKey = htmlAttribute(tag, "property") ?: htmlAttribute(tag, "name")
+        if (metaKey.equals(key, ignoreCase = true)) htmlAttribute(tag, "content") else null
+    }
+}
+
+private fun cleanHtmlText(raw: String?): String? {
+    val text = raw?.let { android.text.Html.fromHtml(it, android.text.Html.FROM_HTML_MODE_LEGACY).toString() }
+        ?.replace(Regex("\\s+"), " ")?.trim()
+    return text?.takeIf { it.isNotEmpty() }
+}
+
+private fun cleanPlaylistTitle(raw: String?, pageUrl: URL): String? {
+    val text = cleanHtmlText(raw) ?: return null
+    val host = pageUrl.host.orEmpty()
+    val isNetease = host.equals("music.163.com", ignoreCase = true) || host.endsWith(".music.163.com", ignoreCase = true)
+    if (!isNetease) return text
+    return text.replace(Regex("\\s+-\\s+(?:歌单|歌單)\\s+-\\s+(?:网易云音乐|網易雲音樂)$"), "")
+        .trim().takeIf { it.isNotEmpty() }
+}
+
+/** Read a playlist cover and its public title; the title is offered only when the name is blank. */
+private suspend fun fetchPlaylistMetadata(ctx: android.content.Context, link: String): FetchedPlaylistMetadata? = withContext(Dispatchers.IO) {
     try {
         val neteaseId = Regex("^orpheus://playlist/([0-9]+)/?(?:[?#].*)?$", RegexOption.IGNORE_CASE)
             .matchEntire(link.trim())?.groupValues?.get(1)
@@ -198,16 +227,18 @@ suspend fun fetchCover(ctx: android.content.Context, link: String): String? = wi
         conn.instanceFollowRedirects = true
         conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) MollyMusic/0.1.0")
         val html = conn.inputStream.bufferedReader().use { it.readText() }
-        val m = Regex("<meta[^>]+property=[\"']og:image[\"'][^>]+content=[\"']([^\"']+)").find(html)
-            ?: Regex("<meta[^>]+content=[\"']([^\"']+)[\"'][^>]+property=[\"']og:image[\"']").find(html)
-        val img = m?.groupValues?.get(1)?.replace("&amp;", "&") ?: return@withContext null
-        val ic = URL(img).openConnection() as HttpURLConnection
+        val rawTitle = htmlMetaContent(html, "og:title")
+            ?: Regex("<title\\b[^>]*>(.*?)</title>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+                .find(html)?.groupValues?.get(1)
+        val title = cleanPlaylistTitle(rawTitle, conn.url)
+        val img = cleanHtmlText(htmlMetaContent(html, "og:image")) ?: return@withContext null
+        val ic = URL(conn.url, img).openConnection() as HttpURLConnection
         ic.connectTimeout = 8000; ic.readTimeout = 8000
         val bytes = ic.inputStream.use { it.readBytes() }
         if (BitmapFactory.decodeByteArray(bytes, 0, bytes.size) == null) return@withContext null
         val f = File(ctx.filesDir, "cover_fetch_${System.currentTimeMillis()}.img")
         f.writeBytes(bytes)
-        f.absolutePath
+        FetchedPlaylistMetadata(f.absolutePath, title)
     } catch (e: Exception) { null }
 }
 
@@ -226,6 +257,7 @@ fun EditPlaylistScreen(store: Store, nav: Nav, id: String?) {
     var icon by remember { mutableStateOf(existing?.icon ?: "headphones") }
     var cover by remember { mutableStateOf(existing?.coverPath) }
     var pendingCover by remember { mutableStateOf<String?>(null) }
+    var pendingTitle by remember { mutableStateOf<String?>(null) }
     var fetchFailed by remember { mutableStateOf(false) }
     var fetching by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -243,9 +275,15 @@ fun EditPlaylistScreen(store: Store, nav: Nav, id: String?) {
         if (link.isBlank() || fetching) return
         fetching = true; fetchFailed = false
         scope.launch {
-            val path = fetchCover(ctx, link.trim())
+            val result = fetchPlaylistMetadata(ctx, link.trim())
             fetching = false
-            if (path != null) pendingCover = path else fetchFailed = true
+            if (result != null) {
+                pendingCover = result.coverPath
+                pendingTitle = result.title
+            } else {
+                pendingTitle = null
+                fetchFailed = true
+            }
         }
     }
 
@@ -363,17 +401,25 @@ fun EditPlaylistScreen(store: Store, nav: Nav, id: String?) {
     }
 
     if (pendingCover != null) {
-        Dialog(onDismissRequest = { pendingCover = null }) {
+        Dialog(onDismissRequest = { pendingCover = null; pendingTitle = null }) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(P.card).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("讀到一張封面", color = P.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(18.dp))
                 Vinyl(190.dp, CoverColors[color % CoverColors.size], icon, rememberCover(pendingCover), labelText = if (rememberCover(pendingCover) == null) "讀到的圖片" else null)
                 Spacer(Modifier.height(22.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.height(48.dp).clip(RoundedCornerShape(50)).border(1.2.dp, P.chipBorder, RoundedCornerShape(50)).clickNoRipple { pendingCover = null }.padding(horizontal = 26.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.height(48.dp).clip(RoundedCornerShape(50)).border(1.2.dp, P.chipBorder, RoundedCornerShape(50)).clickNoRipple { pendingCover = null; pendingTitle = null }.padding(horizontal = 26.dp), contentAlignment = Alignment.Center) {
                         Text("取消", color = P.ink, fontSize = 16.sp)
                     }
-                    Box(Modifier.height(48.dp).clip(RoundedCornerShape(50)).background(P.ink).clickNoRipple { cover = pendingCover; pendingCover = null; fetchFailed = false }.padding(horizontal = 26.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.height(48.dp).clip(RoundedCornerShape(50)).background(P.ink).clickNoRipple {
+                        cover = pendingCover
+                        pendingTitle?.trim()?.takeIf { it.isNotEmpty() }?.let { fetchedTitle ->
+                            if (name.isBlank()) name = fetchedTitle
+                        }
+                        pendingCover = null
+                        pendingTitle = null
+                        fetchFailed = false
+                    }.padding(horizontal = 26.dp), contentAlignment = Alignment.Center) {
                         Text("確認上載", color = P.onInk, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
