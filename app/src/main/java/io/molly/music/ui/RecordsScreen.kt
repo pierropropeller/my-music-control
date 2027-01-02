@@ -370,7 +370,7 @@ fun CalendarSheet(store: Store, initial: LocalDate, onPick: (LocalDate) -> Unit,
                 }
             }
             Spacer(Modifier.height(18.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.ChevronLeft, "上個月", tint = P.ink, modifier = Modifier.size(30.dp).clickNoRipple { month = month.minusMonths(1) })
                 Text("${month.year} 年 ${month.monthValue} 月", Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = P.ink)
                 Icon(Icons.Outlined.ChevronRight, "下個月", tint = P.ink, modifier = Modifier.size(30.dp).clickNoRipple { month = month.plusMonths(1) })
