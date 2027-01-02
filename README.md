@@ -2,7 +2,7 @@
 
 Android source for MollyMusic, package `io.molly.music`.
 
-Version in this tree: 0.1.12 (versionCode 13).
+Version in this tree: 0.1.13 (versionCode 14).
 
 Debug test builds use `io.molly.music.debug`, display as `MollyMusic Debug`, and can be installed alongside an existing fixed-key build without replacing its data.
 
