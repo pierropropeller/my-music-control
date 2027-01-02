@@ -472,7 +472,7 @@ class Store(private val ctx: Context) {
     /** Any mute rule is switched on: the all-day card or at least one place. */
     fun muteWatching(): Boolean = muteEnabled || mutePlaces.any { it.enabled }
 
-    fun appIncluded(pkg: String): Boolean = apps.firstOrNull { it.pkg == pkg }?.included ?: true
+    fun appIncluded(pkg: String) = apps.firstOrNull { it.pkg == pkg }?.included ?: true
 
     fun visiblePlays(): List<Play> = plays.filter { appIncluded(it.app) && (showSkipped || it.listenedSec >= skipSec) }
 

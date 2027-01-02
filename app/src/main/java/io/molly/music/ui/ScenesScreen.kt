@@ -191,7 +191,7 @@ fun SceneProgressBar(store: Store, modifier: Modifier = Modifier) {
             Box(Modifier.clip(RoundedCornerShape(50)).background(Color.White).clickNoRipple {
                 io.molly.music.scene.SceneRunner.execute(io.molly.music.MollyApp.instance, scene)
             }.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                Text("重試", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("重試", color = Color(0xFF161617), fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         } else if (phase != "connecting") {
             Text("✓", color = Color.White, fontSize = 18.sp, modifier = Modifier.clickNoRipple { io.molly.music.scene.SceneRunState.sceneId = null })
