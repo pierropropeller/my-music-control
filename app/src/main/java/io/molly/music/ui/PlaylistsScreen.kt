@@ -144,7 +144,7 @@ fun PlaylistsScreen(store: Store, nav: Nav) {
                             repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
-                    Spacer(Modifier.height(100.dp))
+                    Spacer(Modifier.height(190.dp))
                 }
             } else {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)) {
@@ -175,11 +175,11 @@ fun PlaylistsScreen(store: Store, nav: Nav) {
                         }
                         HairLine()
                     }
-                    Spacer(Modifier.height(100.dp))
+                    Spacer(Modifier.height(190.dp))
                 }
             }
         }
-        AddFab({ nav.push(Screen.EditPlaylist(null)) }, Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 22.dp, bottom = 64.dp))
+        AddFab({ nav.push(Screen.EditPlaylist(null)) }, Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 22.dp, bottom = 128.dp))
     }
 }
 

@@ -92,6 +92,7 @@ fun SettingsScreen(store: Store, nav: Nav) {
             HairLine()
             SettingsItem(Icons.Outlined.Info, "關於", "版本 ${BuildConfig.VERSION_NAME}") { nav.push(Screen.About) }
         }
+        Spacer(Modifier.height(168.dp))
     }
 }
 

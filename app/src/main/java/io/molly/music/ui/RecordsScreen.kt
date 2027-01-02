@@ -234,7 +234,7 @@ fun RecordsScreen(store: Store, nav: Nav) {
             }
         }
         Spacer(Modifier.height(4.dp))
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentPadding = PaddingValues(bottom = 168.dp)) {
             items(shown, key = { it.id }) { p ->
                 PlayRow(store, p, onTap = { tagTarget = p }, onLong = { deleteTarget = p })
             }
@@ -370,7 +370,7 @@ fun CalendarSheet(store: Store, initial: LocalDate, onPick: (LocalDate) -> Unit,
                 }
             }
             Spacer(Modifier.height(18.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Icon(Icons.Outlined.ChevronLeft, "上個月", tint = P.ink, modifier = Modifier.size(30.dp).clickNoRipple { month = month.minusMonths(1) })
                 Text("${month.year} 年 ${month.monthValue} 月", Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = P.ink)
                 Icon(Icons.Outlined.ChevronRight, "下個月", tint = P.ink, modifier = Modifier.size(30.dp).clickNoRipple { month = month.plusMonths(1) })

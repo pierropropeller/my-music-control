@@ -125,11 +125,11 @@ fun ScenesScreen(store: Store, nav: Nav) {
                         if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
-                Spacer(Modifier.height(140.dp))
+                Spacer(Modifier.height(220.dp))
             }
         }
-        AddFab({ nav.push(Screen.EditScene(null)) }, Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 64.dp))
-        SceneProgressBar(store, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
+        AddFab({ nav.push(Screen.EditScene(null)) }, Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 128.dp))
+        SceneProgressBar(store, Modifier.align(Alignment.BottomCenter).padding(bottom = 204.dp))
     }
 }
 
@@ -163,10 +163,17 @@ fun MuteSummaryCard(store: Store, nav: Nav) {
 @Composable
 fun SceneProgressBar(store: Store, modifier: Modifier = Modifier) {
     val id = io.molly.music.scene.SceneRunState.sceneId ?: return
+    val token = io.molly.music.scene.SceneRunState.runToken
     val phase = io.molly.music.scene.SceneRunState.phase
     val device = io.molly.music.scene.SceneRunState.device
     val pl = io.molly.music.scene.SceneRunState.playlist
     val scene = store.scenes.firstOrNull { it.id == id }
+    LaunchedEffect(id, token) {
+        kotlinx.coroutines.delay(2_000)
+        if (io.molly.music.scene.SceneRunState.sceneId == id && io.molly.music.scene.SceneRunState.runToken == token) {
+            io.molly.music.scene.SceneRunState.sceneId = null
+        }
+    }
     Row(
         modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFF161617)).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

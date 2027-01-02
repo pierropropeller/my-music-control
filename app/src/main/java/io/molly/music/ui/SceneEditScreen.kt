@@ -92,6 +92,8 @@ fun EditSceneScreen(store: Store, nav: Nav, id: String?) {
     val hasOverlap = overlaps.any { it != null }
     val incomplete = draft.slots.any { !it.allDay && (it.startMin < 0 || it.endMin < 0) }
     val noDays = draft.slots.any { it.days.isEmpty() }
+    val hasDevice = draft.deviceNames().isNotEmpty()
+    val hasPlaylist = draft.slots.any { !it.playlistId.isNullOrBlank() }
 
     Column(Modifier.fillMaxSize().background(P.bg).statusBarsPadding().imePadding()) {
         PageHeader(if (isNew) "新增場景" else "編輯場景", { nav.pop() })
@@ -160,42 +162,44 @@ fun EditSceneScreen(store: Store, nav: Nav, id: String?) {
                 Spacer(Modifier.height(6.dp))
                 Text("全時段會蓋過相同星期的其他時段；可以關掉全時段，或刪除其中一個時段。", color = P.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 2.dp))
             }
-            Spacer(Modifier.height(16.dp))
-            SectionLabel("聲音怎麼放", Modifier.padding(start = 2.dp))
-            Spacer(Modifier.height(8.dp))
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).border(1.dp, P.chipBorder, RoundedCornerShape(18.dp))) {
-                TriggerRow("沒連耳機／藍牙時", null, noBtLabel(draft.noBt)) { sheet = "nobt" }
-                HairLine(Modifier.padding(horizontal = 16.dp))
-                TriggerRow("正在播歌時", null, playingLabel(draft.whilePlaying)) { sheet = "playing" }
-                Text("手機靜音時不播。通知點一下才開始播。", color = P.sub, fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, bottom = 12.dp))
-            }
-            Spacer(Modifier.height(12.dp))
-            // 18:01 「自動設媒體音量」
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).border(1.5.dp, Color(0xFFA39DA0), RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 8.dp)
-            ) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("自動設媒體音量", color = P.ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                    MollySwitch(draft.autoVolume) { draft.autoVolume = it; refresh() }
+            if (hasDevice || hasPlaylist) {
+                Spacer(Modifier.height(16.dp))
+                SectionLabel("聲音怎麼放", Modifier.padding(start = 2.dp))
+                Spacer(Modifier.height(8.dp))
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).border(1.dp, P.chipBorder, RoundedCornerShape(18.dp))) {
+                    if (hasDevice) TriggerRow("沒連耳機／藍牙時", null, noBtLabel(draft.noBt)) { sheet = "nobt" }
+                    if (hasDevice && hasPlaylist) HairLine(Modifier.padding(horizontal = 16.dp))
+                    if (hasPlaylist) TriggerRow("正在播歌時", null, playingLabel(draft.whilePlaying)) { sheet = "playing" }
+                    if (hasDevice) Text("手機靜音時不播。通知點一下才開始播。", color = P.sub, fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, bottom = 12.dp))
                 }
-                if (draft.autoVolume) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Slider(
-                            value = draft.volumePct.toFloat(),
-                            onValueChange = {
-                                draft.volumePct = Math.round(it).coerceIn(0, 100); refresh()
-                                io.molly.music.scene.VolumePreview.preview(previewCtx, draft.volumePct)
-                            },
-                            valueRange = 0f..100f,
-                            modifier = Modifier.weight(1f),
-                            colors = SliderDefaults.colors(thumbColor = P.ink, activeTrackColor = P.ink, inactiveTrackColor = P.line),
-                        )
-                        Text("${draft.volumePct}%", color = P.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(12.dp))
+                // 18:01 「自動設媒體音量」
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).border(1.5.dp, Color(0xFFA39DA0), RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("自動設媒體音量", color = P.ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                        MollySwitch(draft.autoVolume) { draft.autoVolume = it; refresh() }
                     }
+                    if (draft.autoVolume) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Slider(
+                                value = draft.volumePct.toFloat(),
+                                onValueChange = {
+                                    draft.volumePct = Math.round(it).coerceIn(0, 100); refresh()
+                                    io.molly.music.scene.VolumePreview.preview(previewCtx, draft.volumePct)
+                                },
+                                valueRange = 0f..100f,
+                                modifier = Modifier.weight(1f),
+                                colors = SliderDefaults.colors(thumbColor = P.ink, activeTrackColor = P.ink, inactiveTrackColor = P.line),
+                            )
+                            Text("${draft.volumePct}%", color = P.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Text("每個場景各記各的。靜音生效時不調。", color = P.sub, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
                 }
-                Text("每個場景各記各的。靜音生效時不調。", color = P.sub, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+                Spacer(Modifier.height(20.dp))
             }
-            Spacer(Modifier.height(20.dp))
             if (hasOverlap || incomplete || noDays) {
                 Text(
                     when {
@@ -444,9 +448,15 @@ fun WifiSheet(store: Store, initial: List<String>, single: Boolean, onDone: (Lis
 fun DeviceSheet(current: List<String>, onDone: (List<String>) -> Unit, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val selected = remember { mutableStateListOf<String>().also { it.addAll(current) } }
-    var devices by remember { mutableStateOf(DeviceInfo.btList(ctx)) }
+    var devices by remember { mutableStateOf(DeviceInfo.btList(ctx)
+            .groupBy { it.name }
+            .map { (_, duplicates) -> duplicates.firstOrNull { it.connected } ?: duplicates.first() }
+            .sortedByDescending { it.connected }) }
     val permLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {
         devices = DeviceInfo.btList(ctx)
+            .groupBy { it.name }
+            .map { (_, duplicates) -> duplicates.firstOrNull { it.connected } ?: duplicates.first() }
+            .sortedByDescending { it.connected }
     }
     LaunchedEffect(Unit) { if (android.os.Build.VERSION.SDK_INT >= 31) permLauncher.launch(android.Manifest.permission.BLUETOOTH_CONNECT) }
     SheetFrame(onDismiss) {
@@ -470,7 +480,8 @@ fun DeviceSheet(current: List<String>, onDone: (List<String>) -> Unit, onDismiss
                 HairLine()
             }
         }
-            Row(Modifier.fillMaxWidth().clickNoRipple {
+        HairLine()
+        Row(Modifier.fillMaxWidth().clickNoRipple {
                 val w = io.molly.music.data.WIRED_HEADPHONES
                 if (w in selected) selected.remove(w) else selected.add(w)
             }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
