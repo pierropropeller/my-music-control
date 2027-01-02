@@ -160,6 +160,7 @@ class MediaListenerService : NotificationListenerService() {
                         store.updatePlayInfo(cur.id, cur.title, cur.artist)
                     }
                     store.updatePlayDuration(cur.id, (cur.listenedMs / 1000).toInt())
+                    if (mediaId != null) store.updatePlayMediaId(cur.id, mediaId)
                     if (artBmp != null) savePlayArt(cur.id, artBmp)?.let { store.updatePlayArt(cur.id, it) }
                     publishNowPlaying(pkg, label, track.title, track.artist, playing, positionMs, speed, durationMs)
                     return
@@ -291,11 +292,12 @@ class MediaListenerService : NotificationListenerService() {
         fun hasAccess(ctx: Context): Boolean =
             NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
 
-        /** Backfill old Unknown rows once per process; manual labels are never touched. */
+        /** Backfill old Unknown rows and NetEase song ids once per process; manual labels stay protected. */
         fun retryUnknownGenres() {
             val pending = MollyApp.instance.store.plays.filter { p ->
-                (p.genre.isBlank() || p.genre.equals("Unknown", ignoreCase = true)) &&
-                    p.genreSource != "manual" && synchronized(retryAttempts) { retryAttempts.add(p.id) }
+                val unknown = p.genre.isBlank() || p.genre.equals("Unknown", ignoreCase = true)
+                val missingNeteaseId = p.app == "com.netease.cloudmusic" && p.mediaId?.trim()?.toLongOrNull() == null
+                (unknown || missingNeteaseId) && synchronized(retryAttempts) { retryAttempts.add(p.id) }
             }
             pending.forEach { p ->
                 genreExecutor.execute { lookupAndUpdate(p.id, p.title, p.artist, p.mediaId, p.app) }
@@ -306,7 +308,10 @@ class MediaListenerService : NotificationListenerService() {
             val store = MollyApp.instance.store
             val netease = runCatching { NeteaseGenre.lookup(title, artist, mediaId) }.getOrNull()
             if (netease != null) {
-                store.updatePlayGenre(playId, netease.genre, netease.source, netease.confidence, netease.genres)
+                store.updatePlayGenre(
+                    playId, netease.genre, netease.source, netease.confidence, netease.genres,
+                    mediaId = if (pkg == "com.netease.cloudmusic") netease.songId.toString() else null,
+                )
                 return
             }
             if (pkg.contains("youtube", ignoreCase = true)) {

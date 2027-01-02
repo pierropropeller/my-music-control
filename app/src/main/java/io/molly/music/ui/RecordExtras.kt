@@ -1,6 +1,10 @@
 package io.molly.music.ui
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.background
@@ -8,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -22,8 +27,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.zIndex
 import kotlin.math.roundToInt
 import androidx.compose.ui.text.font.FontWeight
@@ -50,46 +58,174 @@ fun ConfirmDeleteDialog(title: String, body: String, confirm: String, onDismiss:
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+private const val NETEASE_PACKAGE = "com.netease.cloudmusic"
+private const val YOUTUBE_MUSIC_PACKAGE = "com.google.android.apps.youtube.music"
+private const val YOUTUBE_PACKAGE = "com.google.android.youtube"
+
+private fun youtubeVideoId(raw: String): String? {
+    if (Regex("^[A-Za-z0-9_-]{11}$").matches(raw)) return raw
+    return Regex("(?:[?&]v=|youtu\\.be/|/(?:shorts|embed|live)/)([A-Za-z0-9_-]{11})")
+        .find(raw)?.groupValues?.get(1)
+}
+
+/** Only expose play when the player gave us an ID that has an unambiguous in-app destination. */
+private fun recordPlayIntent(p: Play): Intent? {
+    val id = p.mediaId?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return when (p.app) {
+        NETEASE_PACKAGE -> id.toLongOrNull()?.takeIf { it > 0L }?.let {
+            Intent(Intent.ACTION_VIEW, Uri.parse("orpheus://song/$it")).setPackage(p.app)
+        }
+        YOUTUBE_MUSIC_PACKAGE -> youtubeVideoId(id)?.let {
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/watch?v=$it")).setPackage(p.app)
+        }
+        YOUTUBE_PACKAGE -> youtubeVideoId(id)?.let {
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$it")).setPackage(p.app)
+        }
+        else -> null
+    }
+}
+
+private fun openRecord(ctx: Context, p: Play) {
+    val intent = recordPlayIntent(p) ?: return
+    var opened = runCatching {
+        ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    }.getOrDefault(false)
+    // Some NetEase versions do not register the private scheme; its own HTTPS song page is equivalent.
+    if (!opened && p.app == NETEASE_PACKAGE) {
+        val id = p.mediaId?.trim()?.toLongOrNull()
+        if (id != null && id > 0L) opened = runCatching {
+            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://music.163.com/song?id=$id"))
+                .setPackage(p.app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        }.getOrDefault(false)
+    }
+    if (!opened) android.widget.Toast.makeText(ctx, "未能打開${p.appLabel}", android.widget.Toast.LENGTH_SHORT).show()
+}
+
+@Composable
+private fun RecordSheetHeader(p: Play, onPlay: (() -> Unit)?) {
+    val art = rememberCover(p.artPath)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(88.dp)) {
+            if (art != null) {
+                Image(art, null, Modifier.size(88.dp).clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)
+            } else {
+                Box(
+                    Modifier.size(88.dp).clip(RoundedCornerShape(16.dp)).background(if (P.dark) MmDarkPink else P.pinkSoft),
+                    contentAlignment = Alignment.Center,
+                ) { Text("封面", color = P.sub, fontSize = 12.sp) }
+            }
+            Box(
+                Modifier.align(Alignment.BottomEnd).offset(x = 8.dp, y = 8.dp).size(36.dp)
+                    .clip(CircleShape).background(P.ink).border(2.dp, P.card, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { AppBadge(p.appLabel, p.app) }
+        }
+        Spacer(Modifier.width(18.dp))
+        Column(Modifier.weight(1f)) {
+            Text(p.title, color = P.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(3.dp))
+            Text(listOf(p.artist, p.album).filter { it.isNotBlank() }.joinToString(" · "),
+                color = P.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (onPlay != null) {
+            Spacer(Modifier.width(12.dp))
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(P.ink).clickNoRipple(onPlay),
+                contentAlignment = Alignment.Center,
+            ) { MmIcon(io.molly.music.R.drawable.ic_mm_play, "播放", P.onInk, 19.dp) }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun GenrePickSheet(store: Store, p: Play, onDismiss: () -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val picked = remember {
-        mutableStateListOf<String>().also { selected ->
-            selected.addAll(store.rawGenres(p).flatMap { io.molly.music.data.splitGenreTags(it) }
-                .filter { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) }.distinct())
-        }
+    val ctx = LocalContext.current
+    val savedGenres = store.rawGenres(p).flatMap { io.molly.music.data.splitGenreTags(it) }
+        .filter { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) }.distinct()
+    var editing by remember(p.id) { mutableStateOf(savedGenres.isEmpty()) }
+    val picked = remember(p.id) {
+        mutableStateListOf<String>().also { selected -> selected.addAll(savedGenres) }
     }
     var whole by remember { mutableStateOf(true) }
     var adding by remember { mutableStateOf(false) }
     var custom by remember { mutableStateOf("") }
-    val options = (store.genres + store.genreGroups.map { it.name } + store.plays.flatMap { store.rawGenres(it) }.filter { it.isNotBlank() && it != "Unknown" }).distinct()
+    val allOptions = (store.genres + store.genreGroups.flatMap { it.members } +
+        store.plays.flatMap { store.rawGenres(it) } + picked)
+        .map { it.trim() }.filter { it.isNotEmpty() && !it.equals("Unknown", true) }.distinct()
+    val grouped = store.genreGroups.map { group ->
+        group.name to group.members.map { it.trim() }.filter { it in allOptions }.distinct()
+    }.filter { it.first.isNotBlank() && it.second.isNotEmpty() }
+    val groupedMembers = grouped.flatMap { it.second }.toSet()
+    val others = allOptions.filter { option ->
+        option !in groupedMembers && store.genreGroups.none { it.name == option }
+    }
+    val playIntent = recordPlayIntent(p)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = P.card) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState())) {
-            Text(p.title, color = P.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Text("${p.artist} · 曲風：${p.genre.ifBlank { "unknown" }}，可選多個", color = P.sub, fontSize = 14.sp)
-            Spacer(Modifier.height(14.dp))
-            Flowish(options, picked) { g ->
-                if (g in picked) picked.remove(g) else picked.add(g)
+        if (editing) {
+            Column(Modifier.fillMaxWidth().fillMaxHeight(0.90f).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+                RecordSheetHeader(p, if (playIntent == null) null else ({ openRecord(ctx, p) }))
+                Spacer(Modifier.height(18.dp))
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    grouped.forEach { (label, options) ->
+                        Text(label, color = P.sub, fontSize = 13.sp)
+                        Spacer(Modifier.height(10.dp))
+                        Flowish(options, picked, onToggle = { g -> if (g in picked) picked.remove(g) else picked.add(g) })
+                        Spacer(Modifier.height(22.dp))
+                    }
+                    Text("其他", color = P.sub, fontSize = 13.sp)
+                    Spacer(Modifier.height(10.dp))
+                    Flowish(
+                        others, picked,
+                        onToggle = { g -> if (g in picked) picked.remove(g) else picked.add(g) },
+                        trailing = {
+                            Box(
+                                Modifier.height(44.dp).clip(RoundedCornerShape(22.dp))
+                                    .dashedBorder(1.dp, P.faint, 22.dp)
+                                    .clickNoRipple { adding = true }.padding(horizontal = 17.dp),
+                                contentAlignment = Alignment.Center,
+                            ) { Text("＋ 新標籤", color = P.sub, fontSize = 15.sp) }
+                        },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+                Row(
+                    Modifier.heightIn(min = 44.dp).clickNoRipple { whole = !whole },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CheckBox(whole)
+                    Spacer(Modifier.width(10.dp))
+                    Text("同一首歌都用這些標籤", color = P.ink, fontSize = 14.sp)
+                }
+                Spacer(Modifier.height(8.dp))
+                BlackButton("儲存（${picked.size}）", {
+                    store.setManualGenres(p.id, picked.toList(), whole)
+                    onDismiss()
+                }, enabled = picked.isNotEmpty())
             }
-            Spacer(Modifier.height(8.dp))
-            Box(
-                Modifier.height(44.dp).clip(RoundedCornerShape(50)).border(1.dp, P.chipBorder, RoundedCornerShape(50))
-                    .clickNoRipple { adding = true }.padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text("＋ 新標籤", color = P.ink, fontSize = 15.sp) }
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickNoRipple { whole = !whole }) {
-                CheckBox(whole)
-                Spacer(Modifier.width(8.dp))
-                Text("同一首歌以後都用這些標籤。", color = P.sub, fontSize = 13.sp)
+        } else {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+                RecordSheetHeader(p, if (playIntent == null) null else ({ openRecord(ctx, p) }))
+                Spacer(Modifier.height(22.dp))
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    savedGenres.forEach { g ->
+                        Box(
+                            Modifier.height(36.dp).clip(RoundedCornerShape(18.dp))
+                                .background(if (P.dark) MmDarkPink else P.pinkSoft).padding(horizontal = 15.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(g, color = P.ink, fontSize = 14.sp) }
+                    }
+                }
+                Spacer(Modifier.height(22.dp))
+                OutlineButton("編輯曲風", { editing = true })
             }
-            Spacer(Modifier.height(16.dp))
-            BlackButton("儲存", {
-                store.setManualGenres(p.id, picked.toList(), whole)
-                onDismiss()
-            }, enabled = picked.isNotEmpty())
         }
     }
     if (adding) {
@@ -113,9 +249,14 @@ fun GenrePickSheet(store: Store, p: Play, onDismiss: () -> Unit) {
     }
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Flowish(options: List<String>, picked: List<String>, onToggle: (String) -> Unit) {
+private fun Flowish(
+    options: List<String>,
+    picked: List<String>,
+    onToggle: (String) -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+) {
     androidx.compose.foundation.layout.FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -123,6 +264,7 @@ private fun Flowish(options: List<String>, picked: List<String>, onToggle: (Stri
         options.forEach { g ->
             Pill(g, g in picked, { onToggle(g) }, hPad = 16.dp)
         }
+        trailing?.invoke()
     }
 }
 

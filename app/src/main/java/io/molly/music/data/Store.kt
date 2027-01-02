@@ -521,10 +521,34 @@ class Store(private val ctx: Context) {
     }
 
     @Synchronized
-    fun updatePlayGenre(id: Long, genre: String, source: String = "", confidence: Int = 0, genres: List<String> = splitGenreTags(genre)) {
+    fun updatePlayMediaId(id: Long, mediaId: String?) {
+        val value = mediaId?.trim()?.takeIf { it.isNotEmpty() } ?: return
         val i = plays.indexOfFirst { it.id == id }
-        if (i >= 0 && genre.isNotBlank() && plays[i].genreSource != "manual") {
-            plays[i] = plays[i].copy(genre = genre, genres = genres, genreSource = source, genreConfidence = confidence)
+        if (i >= 0 && plays[i].mediaId.isNullOrBlank()) {
+            plays[i] = plays[i].copy(mediaId = value)
+            changed()
+        }
+    }
+
+    @Synchronized
+    fun updatePlayGenre(
+        id: Long,
+        genre: String,
+        source: String = "",
+        confidence: Int = 0,
+        genres: List<String> = splitGenreTags(genre),
+        mediaId: String? = null,
+    ) {
+        val i = plays.indexOfFirst { it.id == id }
+        if (i < 0) return
+        var updated = plays[i]
+        val discoveredId = mediaId?.trim()?.takeIf { it.isNotEmpty() }
+        if (discoveredId != null && updated.mediaId.isNullOrBlank()) updated = updated.copy(mediaId = discoveredId)
+        if (genre.isNotBlank() && updated.genreSource != "manual") {
+            updated = updated.copy(genre = genre, genres = genres, genreSource = source, genreConfidence = confidence)
+        }
+        if (updated != plays[i]) {
+            plays[i] = updated
             changed()
         }
     }
